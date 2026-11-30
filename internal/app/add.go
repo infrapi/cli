@@ -118,6 +118,9 @@ func Add(root string, r Resource) (Added, error) {
 	if err != nil {
 		return Added{}, err
 	}
+	if _, ok := c.doc.Components.Schemas.values["ObjectMetadata"]; !ok {
+		schemas = objectMetadata + schemas
+	}
 	if data, err = insert(data, []string{"paths"}, paths); err != nil {
 		return Added{}, fmt.Errorf("%s: %w", c.File, err)
 	}
@@ -265,12 +268,7 @@ var schemaSnippet = template.Must(template.New("schema").Delims("[[", "]]").Pars
       description: Its name, unique[[ if .Namespaced ]] in its namespace[[ end ]].
       pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
       maxLength: 63
-    created_at:
-      type: string
-      format: date-time
-      readOnly: true
-      description: When it was created.
-      x-infrapi-terraform: {stable: true}
+    metadata: {$ref: '#/components/schemas/ObjectMetadata', readOnly: true}
     # [[ .Name ]]'s own fields, then infrapi-cli app generate: a type each, string,
     # integer, number, boolean, array or object, required listed above.
     # Example:
@@ -278,6 +276,25 @@ var schemaSnippet = template.Must(template.New("schema").Delims("[[", "]]").Pars
     #   type: string
     #   enum: [small, medium, large]
 `))
+
+// objectMetadata is the metadata of every resource app add writes, the
+// contract's once: when the API wrote it, as Kayra's objects have it.
+const objectMetadata = `ObjectMetadata:
+  type: object
+  description: When the API wrote an object, server-owned.
+  properties:
+    created_at:
+      type: string
+      format: date-time
+      readOnly: true
+      description: When it was created.
+      x-infrapi-terraform: {stable: true}
+    updated_at:
+      type: string
+      format: date-time
+      readOnly: true
+      description: When it was last written.
+`
 
 // insert adds block, YAML lines at no indentation, as the last entries of
 // the mapping data has at keys, keeping every other line as it is.

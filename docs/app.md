@@ -81,8 +81,10 @@ type's name, from the singular.
 It adds to the contract the resource's paths, `.../namespaces/{namespace}/vms`
 and `.../vms/{name}` (`.../vms` with `--cluster`), with five operations,
 `listVMs`, `createVM`, `getVM`, `replaceVM` and `deleteVM`, and its schema,
-`VM`, a `name` and a `created_at`. The contract's other lines, comments
-included, are kept as they are. Then it generates, and writes
+`VM`, a `name` and a `metadata`. The metadata is an `ObjectMetadata`,
+`created_at` and `updated_at`, read-only, the schema every resource shares,
+added with the first one; the API sets it, as Kayra does its objects'. The
+contract's other lines, comments included, are kept as they are. Then it generates, and writes
 `internal/<name>/vms.go`, the operations answering `501 Not Implemented`,
 and `vms_test.go`, a test of each.
 
@@ -148,7 +150,8 @@ printed with a `+` prefix.
 
 What the paths can't say goes in the contract's `x-infrapi-terraform`
 extension, described in the generator's README. `app add` already marks
-`created_at` as stable, so a plan doesn't show it as "known after apply".
+`metadata.created_at` as stable, so a plan doesn't show it as "known after
+apply"; `metadata.updated_at` is, on an update only.
 
 ### A provider repository, for the public registries
 

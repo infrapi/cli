@@ -212,6 +212,20 @@ func TestAdd(t *testing.T) {
 	if !strings.Contains(read(t, filepath.Join(root, "internal/compute/flavors.go")), "ListFlavors(ctx context.Context) ([]api.Flavor, error)") {
 		t.Error("flavors.go")
 	}
+	// every resource's metadata, the one ObjectMetadata
+	c := read(t, contract)
+	if n := strings.Count(c, "\n    ObjectMetadata:\n"); n != 1 {
+		t.Errorf("%d ObjectMetadata schemas, want 1:\n%s", n, c)
+	}
+	if n := strings.Count(c, "metadata: {$ref: '#/components/schemas/ObjectMetadata', readOnly: true}"); n != 3 {
+		t.Errorf("%d resources with a metadata, want 3", n)
+	}
+	types := read(t, filepath.Join(root, "api/zz_generated.go"))
+	for _, want := range []string{"\tMetadata ObjectMetadata `json:\"metadata,omitzero\"`", "\tCreatedAt time.Time `json:\"created_at,omitzero\"`", "\tUpdatedAt time.Time `json:\"updated_at,omitzero\"`"} {
+		if !strings.Contains(types, want) {
+			t.Errorf("api/zz_generated.go has no %q:\n%s", want, types)
+		}
+	}
 }
 
 // Generate follows the contract: the fields' types, required or not, an

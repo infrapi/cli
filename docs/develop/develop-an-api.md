@@ -74,7 +74,9 @@ infrapi-cli app add vm
 ```
 
 It adds to the contract, `api/compute-v1.yaml`, the paths of `vms` and a
-schema, `VM`:
+schema, `VM`, with its `metadata`: an `ObjectMetadata`, the schema every
+resource `app add` writes shares, added with the first one. It holds
+`created_at` and `updated_at`, read-only, as Kayra's objects have them:
 
 | Path | Operations |
 |---|---|
@@ -101,7 +103,7 @@ schema (`VM`), and `--cluster` puts the resource outside the namespaces,
 
 ## 3. Describe it in the contract
 
-A `VM` has a `name` and a `created_at` so far. Its own fields go in the
+A `VM` has a `name` and a `metadata` so far. Its own fields go in the
 contract, under `components.schemas.VM.properties`:
 
 ```yaml
@@ -114,10 +116,7 @@ contract, under `components.schemas.VM.properties`:
           type: string
           pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
           maxLength: 63
-        created_at:
-          type: string
-          format: date-time
-          readOnly: true
+        metadata: {$ref: '#/components/schemas/ObjectMetadata', readOnly: true}
         cpus:
           type: integer
           minimum: 1
@@ -136,13 +135,21 @@ infrapi-cli app generate   # what make generate and go generate ./... run too
 `api/zz_generated.go` now has:
 
 ```go
-type VM struct {
-	Name      string    `json:"name"`
+type ObjectMetadata struct {
 	CreatedAt time.Time `json:"created_at,omitzero"`
-	CPUs      int64     `json:"cpus,omitzero"`
-	Size      string    `json:"size,omitzero"`
+	UpdatedAt time.Time `json:"updated_at,omitzero"`
+}
+
+type VM struct {
+	Name     string         `json:"name"`
+	Metadata ObjectMetadata `json:"metadata,omitzero"`
+	CPUs     int64          `json:"cpus,omitzero"`
+	Size     string         `json:"size,omitzero"`
 }
 ```
+
+The API sets the metadata, never a request: one sending
+`metadata.created_at` is answered `400`.
 
 The contract is the API: infrapi/lib serves it under
 `/apis/compute.infrapi.io/v1/-/openapi/compute/v1.yaml` and in `-/docs`, and
@@ -569,7 +576,8 @@ func (s *Service) CreateVM(ctx context.Context, namespace string, body api.VM) (
 	if s.vms[namespace] == nil {
 		s.vms[namespace] = map[string]api.VM{}
 	}
-	body.CreatedAt = time.Now().UTC()
+	now := time.Now().UTC()
+	body.Metadata = api.ObjectMetadata{CreatedAt: now, UpdatedAt: now}
 	s.vms[namespace][body.Name] = body
 	return body, nil
 }
@@ -585,10 +593,10 @@ two written ones to `http.StatusOK` and `http.StatusCreated`, then
 ```bash
 infrapi-cli create vms -n acme -d '{"name": "web-1", "cpus": 2, "size": "small"}' --context dev-jdoe
 # NAMESPACE  NAME   CREATED AT                 UPDATED AT
-# acme  web-1  2026-11-17T20:57:14+01:00  -
+# acme       web-1  2026-11-17T20:57:14+01:00  2026-11-17T20:57:14+01:00
 
 infrapi-cli get vms -n acme -o json --context dev-jdoe
-# [{"name": "web-1", "created_at": "2026-11-17T19:57:14Z", "cpus": 2, "size": "small"}]
+# [{"name": "web-1", "metadata": {"created_at": "2026-11-17T19:57:14Z", "updated_at": "2026-11-17T19:57:14Z"}, "cpus": 2, "size": "small"}]
 
 infrapi-cli create vms -n acme -d '{"name": "web-1"}' --context dev-jdoe
 # Error: Already exists (409): vm "web-1" already exists in namespace "acme"
@@ -602,10 +610,10 @@ infrapi-cli get vms -n acme web-1 --context dev-jdoe
 ```bash
 curl -s -X POST $VMS -H "Authorization: Bearer $JDOE" -H "Content-Type: application/json" \
   -d '{"name": "web-1", "cpus": 2, "size": "small"}'
-# {"name":"web-1","created_at":"2026-11-17T19:57:14Z","cpus":2,"size":"small"}
+# {"name":"web-1","metadata":{"created_at":"2026-11-17T19:57:14Z","updated_at":"2026-11-17T19:57:14Z"},"cpus":2,"size":"small"}
 
 curl -s $VMS -H "Authorization: Bearer $JDOE"
-# [{"name":"web-1","created_at":"2026-11-17T19:57:14Z","cpus":2,"size":"small"}]
+# [{"name":"web-1","metadata":{"created_at":"2026-11-17T19:57:14Z","updated_at":"2026-11-17T19:57:14Z"},"cpus":2,"size":"small"}]
 ```
 
 ## 10. Change it
