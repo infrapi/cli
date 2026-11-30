@@ -52,7 +52,7 @@ func TestNewProvider(t *testing.T) {
 		"README.md":                        {`source = "acme/compute"`, "opentofu/registry"},
 		"examples/provider/provider.tf":    {`provider "compute"`},
 		"terraform-registry-manifest.json": {`"6.0"`},
-		"LICENSE":                          {"MIT License", fmt.Sprintf("Copyright (c) %d acme\n", time.Now().Year())},
+		"LICENSE":                          {"Apache License", "Version 2.0, January 2004", fmt.Sprintf("Copyright %d acme\n", time.Now().Year())},
 	} {
 		got := read(t, filepath.Join(dir, rel))
 		for _, w := range wants {

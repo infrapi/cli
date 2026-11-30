@@ -47,4 +47,4 @@ docs/                   the docs, published on the InfraPI portal
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](LICENSE).

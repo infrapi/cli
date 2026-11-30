@@ -165,7 +165,7 @@ beside the project, `../terraform-provider-compute`:
 - `docs/`, its documentation as the registries show it;
 - `.goreleaser.yaml` and `.github/workflows/ci.yml`: a tag `v<x.y.z>`
   releases it, its `SHA256SUMS` signed (infrapi/ci's `gpg-sign`).
-- `LICENSE`, MIT, its copyright holder the module's owner (`acme`):
+- `LICENSE`, Apache 2.0, its copyright holder the module's owner (`acme`):
   change it before the first release if yours is another.
 
 Its module is the API's sibling, `github.com/acme/terraform-provider-compute`,

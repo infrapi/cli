@@ -28,7 +28,7 @@ type ProviderOptions struct {
 // NewProvider writes the OpenTofu/Terraform provider of the API in root as
 // a repository of its own, terraform-provider-<name>, the name the public
 // registries read a provider from: its contracts copied in api/, its
-// provider package, docs/ for the registries, an MIT LICENSE (the year's,
+// provider package, docs/ for the registries, an Apache 2.0 LICENSE (the year's,
 // its module's owner), its signed release
 // (.goreleaser.yaml, the CI's gpg-sign) and the generator as a tool in its
 // go.mod; then it generates its definitions and docs. dir is the
