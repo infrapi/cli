@@ -1,0 +1,29 @@
+// Command terraform-provider-[[ .Name ]] serves the [[ .Name ]] API's
+// provider, [[ .Group ]], to OpenTofu or Terraform: internal/provider.
+package main
+
+import (
+	"context"
+	"flag"
+	"log"
+
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+
+	"[[ .Module ]]/internal/provider"
+)
+
+// version is the release's, set by the build: -ldflags "-X main.version=...".
+var version = "dev"
+
+// address is the provider's in the registries, what a configuration's
+// required_providers names: source = "[[ .Namespace ]]/[[ .Name ]]".
+const address = "registry.opentofu.org/[[ .Namespace ]]/[[ .Name ]]"
+
+func main() {
+	debug := flag.Bool("debug", false, "run with support for debuggers like delve")
+	flag.Parse()
+	err := providerserver.Serve(context.Background(), provider.New(version), providerserver.ServeOpts{Address: address, Debug: *debug})
+	if err != nil {
+		log.Fatal(err)
+	}
+}

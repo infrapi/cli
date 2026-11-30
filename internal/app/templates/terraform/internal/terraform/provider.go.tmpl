@@ -1,0 +1,28 @@
+// Package terraform is the [[ .Name ]] API's OpenTofu/Terraform provider:
+// a resource and a data source per object of its contracts, api/*.yaml,
+// generated in zz_generated.go (infrapi-cli app generate), run by
+// terraform-provider-generator's runtime. Written once by infrapi-cli app
+// generate --terraform: yours to change.
+package terraform
+
+import (
+	"github.com/hashicorp/terraform-plugin-framework/provider"
+
+	"github.com/infrapi/terraform-provider-generator/runtime"
+)
+
+// New is the provider at version.
+func New(version string) func() provider.Provider {
+	return runtime.New(runtime.Provider{
+		Name:        "[[ .Name ]]",
+		Product:     "[[ .Title ]]",
+		Env:         "[[ .EnvPrefix ]]",
+		Version:     version,
+		Description: "Manage the [[ .Name ]] API, [[ .Group ]]: its resources as its contracts describe them.",
+		URLExample:  "https://[[ .Name ]].example.com",
+		URLNote:     "The gateway's, or the API's: its paths are under `/apis/[[ .Group ]]/`.",
+		Roots:       apiRoots,
+		Resources:   resourceDefs,
+		DataSources: dataSourceDefs,
+	})
+}

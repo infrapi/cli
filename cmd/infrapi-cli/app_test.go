@@ -8,10 +8,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/infrapi/cli/internal/app"
 	"github.com/infrapi/cli/internal/clicontext"
 )
 
@@ -38,6 +40,33 @@ func TestApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "compute", "internal", "compute", "vms.go")); err != nil {
+		t.Fatal(err)
+	}
+
+	// --terraform: the provider's files, go run through goRun; then every
+	// app generate writes its definitions again
+	var ran []string
+	goRun = func(_ context.Context, _ string, _ io.Writer, args ...string) error {
+		ran = append(ran, strings.Join(args, " "))
+		return nil
+	}
+	t.Cleanup(func() { goRun = app.RunGo })
+	if err := run("app", "generate", "--terraform"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "compute", "cmd", "terraform-provider-compute", "main.go")); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("app", "generate"); err != nil {
+		t.Fatal(err)
+	}
+	if len(ran) != 4 || !strings.HasPrefix(ran[3], "tool terraform-provider-generator") {
+		t.Errorf("go ran %q", ran)
+	}
+	if err := run("app", "provider"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "terraform-provider-compute", "internal", "provider", "provider.go")); err != nil {
 		t.Fatal(err)
 	}
 

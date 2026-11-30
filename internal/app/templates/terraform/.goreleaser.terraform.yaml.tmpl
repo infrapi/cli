@@ -1,0 +1,69 @@
+# GoReleaser (https://goreleaser.com): the OpenTofu/Terraform provider's
+# release, terraform-provider-[[ .Name ]], what the registries read: a zip
+# per platform, terraform-provider-[[ .Name ]]_<version>_<os>_<arch>.zip,
+# their SHA256SUMS signed with the CI's GPG key (GPG_FINGERPRINT), and the
+# manifest. The CI runs it after .goreleaser.yaml, on the same tag
+# (infrapi/ci's terraform-provider input), appending to its release.
+# Locally: goreleaser release --snapshot --clean --skip=sign --config .goreleaser.terraform.yaml
+# Written once by infrapi-cli app generate --terraform: yours to change.
+version: 2
+
+project_name: terraform-provider-[[ .Name ]]
+
+dist: dist/terraform
+
+builds:
+  - id: terraform-provider-[[ .Name ]]
+    main: ./cmd/terraform-provider-[[ .Name ]]
+    binary: "{{ .ProjectName }}_v{{ .Version }}"
+    env:
+      - CGO_ENABLED=0
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [linux, darwin, windows, freebsd]
+    goarch: [amd64, arm64]
+
+archives:
+  - formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
+  algorithm: sha256
+  extra_files:
+    - glob: terraform-registry-manifest.json
+      name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
+
+signs:
+  - artifacts: checksum
+    args:
+      - --batch
+      - --local-user
+      - "{{ .Env.GPG_FINGERPRINT }}"
+      - --output
+      - "${signature}"
+      - --detach-sign
+      - "${artifact}"
+
+# .goreleaser.yaml made the release: append the provider's files to it
+release:
+  mode: append
+  extra_files:
+    - glob: terraform-registry-manifest.json
+      name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
+[[- if .GitLab ]]
+
+# the project's GitLab, its release published with the pipeline's token
+gitlab_urls:
+  api: "{{ .Env.CI_API_V4_URL }}"
+  download: "{{ .Env.CI_SERVER_URL }}"
+  use_job_token: true
+[[- end ]]
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  disable: true

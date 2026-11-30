@@ -1,0 +1,27 @@
+// Command docs writes the registries' documentation, docs/, from the
+// provider's schemas and examples/ (terraform-provider-generator's
+// runtime/docs).
+//
+//	go run ./internal/cmd/docs
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/infrapi/terraform-provider-generator/runtime/docs"
+
+	"[[ .Module ]]/internal/provider"
+)
+
+// intro is the index's text after the provider's description.
+const intro = "Every attribute of a resource is a property of the [[ .Name ]] API's object, as its contract (OpenAPI) " +
+	"describes it. The provider calls the API with a token of Kayra's, a personal access token or a service account's: " +
+	"its rights are its user's, decided by Kayra's RBAC in each namespace."
+
+func main() {
+	if err := docs.Write(provider.New("docs"), docs.Options{Out: "docs", Examples: "examples", Product: "[[ .Title ]]", Intro: intro}); err != nil {
+		fmt.Fprintln(os.Stderr, "docs:", err)
+		os.Exit(1)
+	}
+}

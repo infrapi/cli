@@ -1,0 +1,7 @@
+package main
+
+// the resources and data sources from the API's contracts, api/*.yaml
+// (make contracts copies them from the API's project), then docs/ from the
+// schemas and examples/
+//go:generate go tool terraform-provider-generator -package provider -o internal/provider/zz_generated.go[[ range .Contracts ]] [[ . ]][[ end ]]
+//go:generate go run ./internal/cmd/docs

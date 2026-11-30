@@ -1,0 +1,38 @@
+# terraform-provider-[[ .Name ]]'s CI, infrapi/ci's Go workflow: on a push or a
+# pull request, lint, test and build; on a tag v<x.y.z>, the release
+# (GoReleaser: .goreleaser.yaml), its SHA256SUMS signed with the secrets
+# GPG_PRIVATE_KEY and PASSPHRASE. Its inputs: https://github.com/infrapi/ci
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    uses: infrapi/ci/.github/workflows/go.yml@[[ .CIRef ]]
+    permissions:
+      contents: write   # the release
+    with:
+      binary: terraform-provider-[[ .Name ]]
+      main: .
+      gpg-sign: true    # SHA256SUMS signed for the registries
+    secrets: inherit
+
+  # zz_generated.go and docs/ are the contracts' and the schemas'
+  generated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go generate ./...
+      - name: Generated files up to date
+        run: git diff --exit-code -- internal/provider/zz_generated.go docs/

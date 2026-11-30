@@ -1,0 +1,40 @@
+# terraform-provider-[[ .Name ]]: make help lists the targets.
+
+BINARY := terraform-provider-[[ .Name ]]
+# the API's project, its contracts in api/
+API ?= [[ .APIDir ]]
+
+.DEFAULT_GOAL := help
+.PHONY: help contracts generate fmt lint test build install snapshot clean
+
+help: ## list the targets
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+contracts: ## copy the API's contracts from $(API)/api, then generate
+	cp $(API)/api/*.yaml api/
+	$(MAKE) generate
+
+generate: ## the resources from the contracts, then docs/ from the schemas and examples/
+	go generate ./...
+
+fmt: ## format the code
+	gofmt -w .
+
+lint: ## vet and lint (golangci-lint)
+	go vet ./...
+	golangci-lint run
+
+test: ## the tests
+	go test ./...
+
+build: ## bin/terraform-provider-[[ .Name ]]
+	CGO_ENABLED=0 go build -trimpath -o bin/$(BINARY) .
+
+install: ## the provider in $(go env GOPATH)/bin, for dev_overrides
+	go install .
+
+snapshot: ## every release artifact, locally, unsigned and unpublished (goreleaser)
+	goreleaser release --snapshot --clean --skip=sign
+
+clean: ## remove bin/ and dist/
+	rm -rf bin dist

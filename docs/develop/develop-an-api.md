@@ -667,5 +667,135 @@ Makefile and the CI, and the CI reads a token for it, `GOPRIVATE_TOKEN`
 (see infrapi/ci). On your machine, `git` needs the same access:
 `git config --global url."git@gitlab.example.com:".insteadOf "https://gitlab.example.com/"`.
 
+## 12. Manage it with OpenTofu
+
+The API's users can manage its objects with OpenTofu or Terraform, through
+a provider generated from the same contract.
+
+1. Give the project its provider, once:
+
+   ```bash
+   infrapi-cli app generate --terraform
+   # + go get -tool github.com/infrapi/terraform-provider-generator@v0.1.0
+   # + go tool terraform-provider-generator -package terraform -o internal/terraform/zz_generated.go api/compute-v1.yaml
+   # + go mod tidy
+   # cmd/terraform-provider-compute/main.go written
+   # internal/terraform/provider.go written
+   # terraform-registry-manifest.json written
+   # .github/workflows/ci.yml written
+   ```
+
+   The provider has a resource and a data source per object of the
+   contract: `compute_vm`, its attributes the schema's `VM` properties. Every
+   `infrapi-cli app generate` writes them again after a change of the
+   contract.
+
+2. Install it, and tell OpenTofu to use the binary you built rather than a
+   registry's. Put this in `~/.tofurc` (`~/.terraformrc` for Terraform):
+
+   ```bash
+   go install ./cmd/terraform-provider-compute
+   cat >> ~/.tofurc <<EOF
+   provider_installation {
+     dev_overrides {
+       "registry.opentofu.org/acme/compute" = "$(go env GOPATH)/bin"
+     }
+     direct {}
+   }
+   EOF
+   ```
+
+   `acme/compute` is the provider's address, from the module
+   (`github.com/acme/compute`), in `cmd/terraform-provider-compute/main.go`.
+
+3. Point it at the gateway, with your context's token:
+
+   ```bash
+   export COMPUTE_URL=http://localhost:9080
+   export COMPUTE_TOKEN=$(infrapi-cli auth context token)
+   ```
+
+   `url`, `token` and `token_file`, `ca_cert` and `ca_cert_file` can also go
+   in the `provider "compute"` block.
+
+4. Describe a vm, in `main.tf`:
+
+   ```hcl
+   terraform {
+     required_providers {
+       compute = {
+         source = "acme/compute"
+       }
+     }
+   }
+
+   resource "compute_vm" "web" {
+     namespace = "acme"
+     name      = "web-1"
+     size      = "small"
+     cpus      = 2
+   }
+   ```
+
+5. Apply it:
+
+   ```bash
+   tofu plan     # no tofu init with dev_overrides
+   tofu apply
+   ```
+
+   Each request goes to the API as `infrapi-cli` sends it, checked by Kayra
+   in the namespace. `tofu import compute_vm.web acme/web-1` imports a vm
+   that exists, with its id, `<namespace>/<name>`.
+
+6. Release it, signed. A tag `v<x.y.z>` releases the API as in step 11.
+   Then the CI runs GoReleaser a second time, with
+   `.goreleaser.terraform.yaml`, because `--terraform` set
+   `terraform-provider: true` in it. That run appends the provider to the
+   same release:
+   - `terraform-provider-compute_<version>_<os>_<arch>.zip`, one per
+     platform;
+   - `terraform-provider-compute_<version>_SHA256SUMS`, signed (`.sig`);
+   - `terraform-provider-compute_<version>_manifest.json`.
+
+   The CI signs with a GPG key of yours. Make one without an expiry, keep
+   its passphrase, and give the CI the private key:
+
+   ```bash
+   gpg --quick-gen-key "Compute releases <releases@example.com>" ed25519 sign never
+   gpg --armor --export-secret-keys releases@example.com > private.asc
+   # GitHub: repository secrets GPG_PRIVATE_KEY (private.asc's content) and PASSPHRASE
+   gh secret set GPG_PRIVATE_KEY < private.asc
+   gh secret set PASSPHRASE
+   # GitLab: CI/CD variables GPG_PRIVATE_KEY (a file variable) and PASSPHRASE, masked and protected
+   shred -u private.asc
+   ```
+
+   A registry checks the signature with the public key
+   (`gpg --armor --export releases@example.com`). Locally,
+   `goreleaser release --snapshot --clean --skip=sign --config .goreleaser.terraform.yaml`
+   builds the same files, unsigned, in `dist/terraform`.
+
+   **A public registry** (OpenTofu's, Terraform's) only reads a provider
+   from a repository named `terraform-provider-<name>`, so it doesn't list
+   the API's own repository. The signed release is what a private registry,
+   a `network_mirror` or a `filesystem_mirror` serves. For a public
+   registry, write the provider as a repository of its own instead:
+
+   ```bash
+   infrapi-cli app provider
+   # + go get -tool github.com/infrapi/terraform-provider-generator@v0.1.0
+   # + go tool terraform-provider-generator -package provider -o internal/provider/zz_generated.go api/compute-v1.yaml
+   # + go mod tidy
+   # + go run ./internal/cmd/docs
+   # ../terraform-provider-compute written
+   ```
+
+   Push it to GitHub as `acme/terraform-provider-compute`, give it the
+   same two secrets, tag it, then submit it to the registries: its
+   README's "Release it" lists the steps. After a change of the API's
+   contract, `make contracts` in it copies the contract again and
+   regenerates.
+
 Next: [The dev stack](dev-stack.md), how the stack you used here works,
 and how to change it or start over.

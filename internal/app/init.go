@@ -248,7 +248,7 @@ func Init(o Options) (string, error) {
 		"RPM": slices.Contains(o.Packages, PackageRPM), "Docker": slices.Contains(o.Packages, PackageImage),
 		"GoVersion": GoVersion, "LibVersion": LibVersion, "GinVersion": GinVersion, "CIRef": CIRef,
 	}
-	if err := render(root, vars); err != nil {
+	if _, err := render("templates/project", root, vars, false); err != nil {
 		return "", err
 	}
 	a := o.Dev
@@ -262,21 +262,25 @@ func Init(o Options) (string, error) {
 	return root, nil
 }
 
-// render writes templates/project into root: _name_ in a path is the
+// render writes the templates of base into root: _name_ in a path is the
 // API's name, .tmpl is dropped, and a file rendering to nothing (the CI
-// not chosen, say) is not written.
-func render(root string, vars map[string]any) error {
-	const base = "templates/project"
-	return fs.WalkDir(templates, base, func(p string, d fs.DirEntry, err error) error {
+// not chosen, say) is not written; with once, neither is one root has.
+// written are the files written, relative to root.
+func render(base, root string, vars map[string]any, once bool) (written []string, err error) {
+	err = fs.WalkDir(templates, base, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
+		}
+		rel := strings.TrimSuffix(strings.TrimPrefix(p, base+"/"), ".tmpl")
+		rel = strings.ReplaceAll(rel, "_name_", vars["Name"].(string))
+		out := filepath.Join(root, filepath.FromSlash(rel))
+		if once && fileExists(out) {
+			return nil
 		}
 		src, err := templates.ReadFile(p)
 		if err != nil {
 			return err
 		}
-		rel := strings.TrimSuffix(strings.TrimPrefix(p, base+"/"), ".tmpl")
-		rel = strings.ReplaceAll(rel, "_name_", vars["Name"].(string))
 		t, err := template.New(rel).Delims("[[", "]]").Option("missingkey=error").Parse(string(src))
 		if err != nil {
 			return fmt.Errorf("%s: %w", p, err)
@@ -295,12 +299,13 @@ func render(root string, vars map[string]any) error {
 				return fmt.Errorf("%s: %w", p, err)
 			}
 		}
-		out := filepath.Join(root, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil { //#nosec G301 -- a source directory
 			return err
 		}
+		written = append(written, rel)
 		return os.WriteFile(out, content, 0o644) //#nosec G306 -- a source file
 	})
+	return written, err
 }
 
 // FindRoot is the project dir is in: the first directory, from dir up,
