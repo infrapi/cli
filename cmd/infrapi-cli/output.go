@@ -241,7 +241,7 @@ func timestampCell(v any) string {
 }
 
 // renderProblem writes an error response readably to stderr: an
-// infrapi/lib problem detail (every Kayra error, see internal/httpapi)
+// infrapi/kut problem detail (every Kayra error, see internal/httpapi)
 // as "Error: <title> (<status>): <detail>" plus its solution, anything
 // else as the status and raw body.
 func renderProblem(stderr io.Writer, status int, body []byte) {

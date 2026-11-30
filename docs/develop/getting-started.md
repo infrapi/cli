@@ -77,8 +77,8 @@ a script say. It creates `./compute`, then runs `go mod tidy`:
 compute/
   api/compute-v1.yaml        the contract: what the API serves, checked on every request
   api/zz_generated.go        generated from it: its schemas as Go types
-  cmd/compute/main.go        the server: infrapi/lib, Kayra's authentication and authorization
-  internal/config/           the settings: infrapi/lib's INFRAPI_APP_*, and COMPUTE_*
+  cmd/compute/main.go        the server: infrapi/kut, Kayra's authentication and authorization
+  internal/config/           the settings: infrapi/kut's INFRAPI_APP_*, and COMPUTE_*
   internal/compute/          the implementation: Service, a file per resource
   dev.yaml                   the dev stack's settings
   Makefile                   generate, fmt, lint, test, build, run, snapshot

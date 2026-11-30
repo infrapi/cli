@@ -6,7 +6,7 @@ InfraPI's command line, one binary for three things:
   keep the login as a context, and call its API (`auth login`,
   `auth context`, `auth can-i`, `apis`, `get`, `create`, `update`, `patch`,
   `delete`).
-- **Your API**: create a Go project on infrapi/lib, add resources to its
+- **Your API**: create a Go project on infrapi/kut, add resources to its
   OpenAPI contract, generate its code, register it in Kayra (`app init`,
   `app add`, `app generate`, `app register`).
 - **The dev stack**: a local InfraPI to develop the API against, on podman

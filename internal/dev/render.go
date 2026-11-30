@@ -39,7 +39,7 @@ const keyIndent = "          "
 //	kayra.yaml    Kayra's configuration, the signing keys in it
 //	users.yaml    the users of Kayra's local provider
 //	routes/*.json the gateway's own routes, loaded by apisix/routes.sh
-//	app.env       the API's settings, as infrapi/lib reads them (app.port...)
+//	app.env       the API's settings, as infrapi/kut reads them (app.port...)
 //	.gitignore    the whole directory, for git
 //	dex/config.yaml  Dex, the identity provider: dev.yaml's users
 //	keys/*.pem    the signing keys, generated when missing or when NewKeys;
@@ -549,7 +549,7 @@ func envFile(c *Config) string {
 const localImage = "kayra-dev:local"
 
 // appEnv is the API's dotenv, as infrapi-cli app init's internal/config
-// reads it: infrapi/lib's INFRAPI_APP_* keys, Kayra's URL through the
+// reads it: infrapi/kut's INFRAPI_APP_* keys, Kayra's URL through the
 // gateway, as <NAME>_AUTH_URL, and its identity key, at identityKey.
 func appEnv(c *Config, identityKey string) string {
 	name := AppName(c.FullAPI(c.App.API))

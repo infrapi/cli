@@ -13,7 +13,7 @@ InfraPI's command line, one binary for three things:
   call them: `auth` (`login`, `context`, `can-i`, `whoami`), `apis`, `get`, `create`,
   `update`, `patch`, `delete`. It never reads a server's configuration:
   everything goes through the server's own API.
-- **Your API.** Create a Go project on infrapi/lib, add resources to its
+- **Your API.** Create a Go project on infrapi/kut, add resources to its
   OpenAPI contract, generate its code, run it, register it in Kayra:
   `app init`, `app add`, `app generate`, `app run`, `app register`.
 - **The dev stack.** Run a local InfraPI (Kayra, etcd and APISIX on

@@ -28,7 +28,7 @@ import (
 func appCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "app",
-		Usage: "an API project on infrapi/lib: create it, add resources to its contract, generate its code, run it, register it in Kayra",
+		Usage: "an API project on infrapi/kut: create it, add resources to its contract, generate its code, run it, register it in Kayra",
 		Commands: []*cli.Command{
 			{
 				Name:      "init",

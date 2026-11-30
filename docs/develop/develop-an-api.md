@@ -151,7 +151,7 @@ type VM struct {
 The API sets the metadata, never a request: one sending
 `metadata.created_at` is answered `400`.
 
-The contract is the API: infrapi/lib serves it under
+The contract is the API: infrapi/kut serves it under
 `/apis/compute.infrapi.io/v1/-/openapi/compute/v1.yaml` and in `-/docs`, and
 checks every request against it before any handler runs (`server.WithOpenAPI`):
 a `cpus` of 100 or a `size` of `huge` is answered `400` without your code
@@ -193,7 +193,7 @@ infrapi-cli app run
 ```
 
 `infrapi-cli app run` runs `go run ./cmd/compute` with `.infrapi-dev/app.env`, its
-settings rendered from `dev.yaml`: infrapi/lib's `INFRAPI_APP_*`, and
+settings rendered from `dev.yaml`: infrapi/kut's `INFRAPI_APP_*`, and
 `COMPUTE_AUTH_URL`, Kayra's URL through the gateway. It listens on
 `0.0.0.0:8080` (`app.port`), for APISIX to reach it from its container.
 
@@ -207,7 +207,7 @@ infrapi-cli app register
 
 It routes the gateway to your API, then registers it in Kayra, as the
 current context, `dev-admin`. Kayra's reconciler reads the API's spec,
-`/apis/compute.infrapi.io/v1/-/openapi.json`, the contract and infrapi/lib's
+`/apis/compute.infrapi.io/v1/-/openapi.json`, the contract and infrapi/kut's
 own `-/` endpoints, through the gateway, and learns its resources:
 
 **infrapi-cli**
@@ -526,19 +526,19 @@ curl -s $GW/apis/events.infrapi.io/v1/namespaces/acme/events -H "Authorization: 
 
 The reason comes from the operation, `createVM`: `VMCreated` once it is
 written. A worker records its own with the API's recorder: see
-[lib's events package](https://infrapi.github.io/lib/packages/events/).
+[Kut's events package](https://infrapi.github.io/kut/packages/events/).
 
 ## 9. Write it
 
 An operation is a method of `Service`, in `internal/compute/vms.go`: it
 gets the request's parameters and body, already checked, and returns its
-result or an error. An infrapi/lib error
-([pkg/errors](https://infrapi.github.io/lib/packages/errors/)) is answered
+result or an error. An infrapi/kut error
+([pkg/errors](https://infrapi.github.io/kut/packages/errors/)) is answered
 with its status as a problem document; any other error is a `500`.
 
 Here, the VMs kept in memory: they go with the process, enough to try the
 API. A real one calls what makes VMs, a cloud's SDK say: see
-[Build an EC2 instance API](https://infrapi.github.io/learn/build-an-ec2-api-with-lib/).
+[Build an EC2 instance API](https://infrapi.github.io/learn/build-an-ec2-api-with-kut/).
 
 `internal/compute/compute.go`, the store as the service's field:
 
@@ -583,7 +583,7 @@ func (s *Service) CreateVM(ctx context.Context, namespace string, body api.VM) (
 }
 ```
 
-`infraerrors` is `github.com/infrapi/lib/pkg/errors`. A nil list is
+`infraerrors` is `github.com/infrapi/kut/pkg/errors`. A nil list is
 answered `[]`. `vms_test.go` expects 501 from every operation: change the
 two written ones to `http.StatusOK` and `http.StatusCreated`, then
 `make test`. Restart `infrapi-cli app run`, and call it again:

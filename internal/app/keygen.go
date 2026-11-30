@@ -14,7 +14,7 @@ import (
 	"os"
 )
 
-// JWK is an EC public key as a JSON Web Key, as infrapi/lib's identity
+// JWK is an EC public key as a JSON Web Key, as infrapi/kut's identity
 // serves it at -/jwks.json: its kid the RFC 7638 thumbprint.
 type JWK struct {
 	Kty string `json:"kty"`

@@ -176,11 +176,11 @@ func (c *Config) check() error {
 	if !dnsName.MatchString(c.Domain) {
 		return fmt.Errorf("domain %q: a lower case DNS name of two labels or more, like infrapi.io", c.Domain)
 	}
-	// infrapi/lib's INFRAPI_APP_PLATFORM takes these only
+	// infrapi/kut's INFRAPI_APP_PLATFORM takes these only
 	switch c.Platform {
 	case "sandbox", "preprod", "prod":
 	default:
-		return fmt.Errorf("platform %q: sandbox, preprod or prod, as infrapi/lib takes it", c.Platform)
+		return fmt.Errorf("platform %q: sandbox, preprod or prod, as infrapi/kut takes it", c.Platform)
 	}
 	for name, v := range map[string]string{"region": c.Region, "location": c.Location} {
 		if !dnsLabel.MatchString(v) {

@@ -25,7 +25,7 @@ var templates embed.FS
 // Versions a new project starts with.
 const (
 	GoVersion  = "1.27.4"
-	LibVersion = "v0.21.0"
+	KutVersion = "v0.1.0"
 	GinVersion = "v1.12.0"
 	// CIRef is the infrapi/ci version its CI imports.
 	CIRef = "v1"
@@ -246,7 +246,7 @@ func Init(o Options) (string, error) {
 		"Image": o.Image, "ImageName": imageName, "Registry": registry, "EnvPrefix": dev.EnvPrefix(o.Name),
 		"Archives": slices.Contains(o.Packages, PackageArchive), "Deb": slices.Contains(o.Packages, PackageDeb),
 		"RPM": slices.Contains(o.Packages, PackageRPM), "Docker": slices.Contains(o.Packages, PackageImage),
-		"GoVersion": GoVersion, "LibVersion": LibVersion, "GinVersion": GinVersion, "CIRef": CIRef,
+		"GoVersion": GoVersion, "KutVersion": KutVersion, "GinVersion": GinVersion, "CIRef": CIRef,
 	}
 	if _, err := render("templates/project", root, vars, false); err != nil {
 		return "", err

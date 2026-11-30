@@ -222,7 +222,7 @@ A new file is only named (`kayra.yaml: new file`). The diff never prints a signi
 | `kayra/Dockerfile` | Kayra built from a checkout, for `kayra.src` |
 
 `dev.yaml` is checked
-first: an unknown key, a malformed name, a platform infrapi/lib does not
+first: an unknown key, a malformed name, a platform infrapi/kut does not
 take, or a port used twice is refused.
 
 ## dev contexts

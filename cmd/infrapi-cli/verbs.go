@@ -1,6 +1,6 @@
 // Top-level kubectl-style verbs — get, create, update, patch, delete
 // — each a thin, generic REST client against any app's API, following the
-// route convention every app on infrapi/lib shares. `get` with no
+// route convention every app on infrapi/kut shares. `get` with no
 // trailing <name> lists the whole collection, exactly like `kubectl get`
 // does — there is no separate `list` verb.
 //

@@ -750,7 +750,7 @@ func formatUserinfoValue(v any) string {
 
 // checkAuthorized POSTs c's own bearer token against the server's check
 // endpoint, checkPath (from its discovery document) — the exact same
-// rbac.AuthorizeRequest/AuthorizeResponse shape infrapi/lib's own auth
+// rbac.AuthorizeRequest/AuthorizeResponse shape infrapi/kut's own auth
 // client uses, so this never duplicates or re-derives the decision
 // itself, only asks for it.
 func checkAuthorized(ctx context.Context, c clicontext.Context, checkPath, namespace, api, resource, verb string) (allowed bool, reason string, err error) {

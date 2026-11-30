@@ -100,7 +100,7 @@ from what `dev.yaml` renders, it shows the diff and stops.
 | `app` | your API: its group, the port it listens on, on your machine, and its settings (`app.env`) | written by `app init`: its group, `8080` |
 
 A mistake is caught before anything starts: an unknown key, a malformed
-name, a platform infrapi/lib does not take, a port used twice.
+name, a platform infrapi/kut does not take, a port used twice.
 
 What runs is rendered into `.infrapi-dev/` (gitignored), from `dev.yaml`
 and from templates infrapi-cli carries:

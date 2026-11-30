@@ -98,7 +98,7 @@ func Ask(a *Answers) error {
 			}
 			return nil
 		}),
-		huh.NewSelect[string]().Title("Platform").Description("as infrapi/lib takes it").
+		huh.NewSelect[string]().Title("Platform").Description("as infrapi/kut takes it").
 			Options(huh.NewOptions("sandbox", "preprod", "prod")...).Value(&a.Platform),
 		huh.NewInput().Title("Region").Value(&a.Region).Validate(func(s string) error {
 			if !dnsLabel.MatchString(s) {

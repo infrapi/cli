@@ -1,13 +1,13 @@
 ---
 title: app
-description: infrapi-cli app - create an API project on infrapi/lib, add resources to its contract, generate its Go code, run it, and register it in Kayra.
+description: infrapi-cli app - create an API project on infrapi/kut, add resources to its contract, generate its Go code, run it, and register it in Kayra.
 weight: 35
 ---
 
 # app
 
 `infrapi-cli app` writes and grows an API project: a Go module on
-[infrapi/lib](https://github.com/infrapi/lib), its OpenAPI contract, its CI
+[infrapi/kut](https://github.com/infrapi/kut), its OpenAPI contract, its CI
 and its release. What it writes is the project's from then on: only the
 `zz_generated.go` files are written again, from the contract. See
 [Develop an API](develop/develop-an-api.md) for a walkthrough.
@@ -52,7 +52,7 @@ compute/
   api/compute-v1.yaml        the contract, OpenAPI 3.0, no path yet
   api/zz_generated.go        generated: the schemas as types, Group, Roots, Contracts
   cmd/compute/main.go        the server: config, logger, Kayra's auth, the contracts checked, Register
-  internal/config/config.go  the settings: infrapi/lib's INFRAPI_APP_*, COMPUTE_AUTH_URL, how to add yours
+  internal/config/config.go  the settings: infrapi/kut's INFRAPI_APP_*, COMPUTE_AUTH_URL, how to add yours
   internal/compute/compute.go       Service, the implementation, and New
   internal/compute/zz_generated.go  generated: Handlers, Register, notImplemented
   dev.yaml                   the dev stack's settings, app.api the group: infrapi-cli dev init reads it
@@ -63,7 +63,7 @@ compute/
 ```
 
 Then `go mod tidy`, when Go is installed, with the project's `GOPRIVATE`.
-The project starts on lib `v0.21.0` and Go 1.27.4.
+The project starts on Kut `v0.1.0` and Go 1.27.4.
 
 ## app add
 

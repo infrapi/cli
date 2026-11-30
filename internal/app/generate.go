@@ -205,7 +205,7 @@ func typesFile(apis []apiContracts) ([]byte, error) {
 	if strings.Contains(body.String(), "time.Time") {
 		out.WriteString("\t\"time\"\n")
 	}
-	out.WriteString("\n\t\"github.com/infrapi/lib/pkg/server\"\n)\n\n")
+	out.WriteString("\n\t\"github.com/infrapi/kut/pkg/server\"\n)\n\n")
 	out.Write(body.Bytes())
 	return out.Bytes(), nil
 }
@@ -324,7 +324,7 @@ func handlersFile(name, apiImport string, ops []op) []byte {
 	fmt.Fprintf(&b, "package %s\n\n", name)
 	head := b.Bytes()
 	b = bytes.Buffer{}
-	b.WriteString("// Handlers are the API's operations, one method per operationId of its\n// contracts. An error is answered as infrapi/lib renders it: an\n// infrapi/lib/pkg/errors error with its status, any other a 500.\ntype Handlers interface {\n")
+	b.WriteString("// Handlers are the API's operations, one method per operationId of its\n// contracts. An error is answered as infrapi/kut renders it: an\n// infrapi/kut/pkg/errors error with its status, any other a 500.\ntype Handlers interface {\n")
 	for _, o := range ops {
 		comment(&b, "\t", o.doc())
 		fmt.Fprintf(&b, "\t%s%s\n", o.Name, o.signature())
@@ -384,10 +384,10 @@ func handlersFile(name, apiImport string, ops []op) []byte {
 	}
 	imports = append(imports, "", `"github.com/gin-gonic/gin"`, "")
 	if strings.Contains(code, "infraerrors.") {
-		imports = append(imports, `infraerrors "github.com/infrapi/lib/pkg/errors"`)
+		imports = append(imports, `infraerrors "github.com/infrapi/kut/pkg/errors"`)
 	}
 	if regexp.MustCompile(`\bserver\.[A-Za-z]+\(`).MatchString(code) {
-		imports = append(imports, `"github.com/infrapi/lib/pkg/server"`)
+		imports = append(imports, `"github.com/infrapi/kut/pkg/server"`)
 	}
 	if regexp.MustCompile(`\bapi\.[A-Z]`).MatchString(code) {
 		imports = append(imports, "", strconv.Quote(apiImport))
