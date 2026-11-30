@@ -56,7 +56,7 @@ func renderTable(stdout, stderr io.Writer, body []byte, namespace string) (ok bo
 
 	header := []string{"NAME", "CREATED AT", "UPDATED AT"}
 	cellsOf := func(row map[string]any) []string {
-		return []string{rowName(row), timestampCell(row["created_at"]), timestampCell(row["updated_at"])}
+		return []string{rowName(row), timestampCell(stamp(row, "created_at")), timestampCell(stamp(row, "updated_at"))}
 	}
 	if !anyTimestamp(rows) {
 		keys := scalarKeys(body, rows)
@@ -91,7 +91,7 @@ const maxScalarColumns = 5
 
 func anyTimestamp(rows []map[string]any) bool {
 	for _, row := range rows {
-		if timestampCell(row["created_at"]) != "-" || timestampCell(row["updated_at"]) != "-" {
+		if timestampCell(stamp(row, "created_at")) != "-" || timestampCell(stamp(row, "updated_at")) != "-" {
 			return true
 		}
 	}
@@ -213,6 +213,18 @@ func rowName(row map[string]any) string {
 // timestampCell renders an RFC 3339 timestamp in local time, like
 // `auth context list`'s EXPIRY; "-" when absent (a record written before
 // timestamps existed, or a resource that has none).
+// stamp is row's timestamp key: in its metadata, as Kayra's objects
+// have it, or at its top level, as a personal access token or an app's
+// resource from infrapi-cli app add.
+func stamp(row map[string]any, key string) any {
+	if m, ok := row["metadata"].(map[string]any); ok {
+		if v, ok := m[key]; ok {
+			return v
+		}
+	}
+	return row[key]
+}
+
 func timestampCell(v any) string {
 	s, _ := v.(string)
 	if s == "" {

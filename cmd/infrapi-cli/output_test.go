@@ -12,7 +12,7 @@ func TestRenderTableList(t *testing.T) {
 	created := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
 	updated := time.Date(2026, 11, 10, 14, 30, 0, 0, time.UTC)
 	body := []byte(`[
-		{"api":"telemetry.infrapi.io","active":true,"state":"success","created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-10T14:30:00Z"},
+		{"api":"telemetry.infrapi.io","active":true,"state":"success","metadata":{"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-10T14:30:00Z"}},
 		{"api":"compute.infrapi.io","active":false,"state":"init"}
 	]`)
 	var out, errOut bytes.Buffer
@@ -223,5 +223,21 @@ func TestRenderTableWithoutTimestamps(t *testing.T) {
 	}
 	if got := strings.Join(strings.Fields(lines[2]), " "); got != "acme 20261124-150000-aaaaaa stdlib 9.7.0 running jdoe" {
 		t.Fatalf("row 2 = %q", lines[2])
+	}
+}
+
+// An app's resource (infrapi-cli app add) or a token has its created_at at
+// its top level, not in a metadata.
+func TestRenderTableTopLevelTimestamps(t *testing.T) {
+	created := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
+	var out, errOut bytes.Buffer
+	ok, err := renderTable(&out, &errOut, []byte(`[{"name":"web-1","created_at":"2026-11-01T09:00:00Z","size":"small"}]`), "acme")
+	if err != nil || !ok {
+		t.Fatalf("renderTable: ok=%v err=%v", ok, err)
+	}
+	want := []string{"acme", "web-1", created.Local().Format(time.RFC3339), "-"}
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	if len(lines) != 2 || strings.Join(strings.Fields(lines[1]), " ") != strings.Join(want, " ") {
+		t.Fatalf("table = %q, want row fields %q", out.String(), want)
 	}
 }
