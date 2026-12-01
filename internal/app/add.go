@@ -28,6 +28,11 @@ type Resource struct {
 	Kind string
 	// Cluster puts it outside the namespaces: /apis/<group>/<version>/<plural>.
 	Cluster bool
+	// Grant is who grants its writes (create, replace, delete): namespace,
+	// a namespace role, the default when empty; or cluster, a cluster
+	// rolebinding only (x-infrapi-rbac: {grant: cluster}). Its reads
+	// stay a namespace role's.
+	Grant string
 	// Version is the contract's: the only one when empty.
 	Version string
 }
@@ -65,6 +70,15 @@ func Add(root string, r Resource) (Added, error) {
 	if r.Kind == "" {
 		r.Kind = exported(r.Name)
 	}
+	switch r.Grant {
+	case "", GrantNamespace:
+	case GrantCluster:
+		if r.Cluster {
+			return Added{}, errors.New("app add: --grant cluster is for a namespaced resource: a cluster-scoped one is granted by the cluster anyway")
+		}
+	default:
+		return Added{}, fmt.Errorf("app add: --grant %q: %s or %s", r.Grant, GrantNamespace, GrantCluster)
+	}
 	if !goName.MatchString(r.Kind) {
 		return Added{}, fmt.Errorf("app add: kind %q: a Go type's name, like VM", r.Kind)
 	}
@@ -92,7 +106,7 @@ func Add(root string, r Resource) (Added, error) {
 
 	vars := map[string]any{
 		"Root": c.Root(), "Name": r.Name, "Plural": r.Plural, "Kind": r.Kind, "Kinds": exported(r.Plural),
-		"Namespaced": !r.Cluster, "A": article(r.Name),
+		"Namespaced": !r.Cluster, "A": article(r.Name), "GrantCluster": r.Grant == GrantCluster,
 	}
 	collection := c.Root() + "/namespaces/{namespace}/" + r.Plural
 	if r.Cluster {
@@ -174,6 +188,13 @@ func Add(root string, r Resource) (Added, error) {
 	return added, nil
 }
 
+// The values of Resource.Grant: who grants its writes, as Kayra reads an
+// operation's x-infrapi-rbac grant.
+const (
+	GrantNamespace = "namespace"
+	GrantCluster   = "cluster"
+)
+
 func execute(t *template.Template, vars map[string]any) (string, error) {
 	var b bytes.Buffer
 	err := t.Execute(&b, vars)
@@ -201,6 +222,9 @@ var pathsSnippet = template.Must(template.New("paths").Delims("[[", "]]").Parse(
       default: {$ref: '#/components/responses/Problem'}
   post:
     operationId: create[[ .Kind ]]
+[[- if .GrantCluster ]]
+    x-infrapi-rbac: {grant: cluster}
+[[- end ]]
     summary: Create [[ .A ]] [[ .Name ]].
     tags: [[ "[" ]][[ .Plural ]]]
     requestBody:
@@ -234,6 +258,9 @@ var pathsSnippet = template.Must(template.New("paths").Delims("[[", "]]").Parse(
       default: {$ref: '#/components/responses/Problem'}
   put:
     operationId: replace[[ .Kind ]]
+[[- if .GrantCluster ]]
+    x-infrapi-rbac: {grant: cluster}
+[[- end ]]
     summary: Replace [[ .A ]] [[ .Name ]].
     tags: [[ "[" ]][[ .Plural ]]]
     requestBody:
@@ -250,6 +277,9 @@ var pathsSnippet = template.Must(template.New("paths").Delims("[[", "]]").Parse(
       default: {$ref: '#/components/responses/Problem'}
   delete:
     operationId: delete[[ .Kind ]]
+[[- if .GrantCluster ]]
+    x-infrapi-rbac: {grant: cluster}
+[[- end ]]
     summary: Delete [[ .A ]] [[ .Name ]].
     tags: [[ "[" ]][[ .Plural ]]]
     responses:

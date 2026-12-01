@@ -183,6 +183,22 @@ are variables: a service serving the API under another group changes them
 before `Register`, as Kayra does for its domain. `app add` and
 `app register` take a project of one API.
 
+An operation may also say who grants it. `x-infrapi-rbac: {grant:
+cluster}` reserves it to a cluster binding of the platform's, never a
+namespace role: a namespace's admins can't create, say, subnets, which
+`compute`'s providers make for them. Kayra reads it with the spec (see
+[Rights only a cluster binding
+grants](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants)):
+
+```yaml
+    post:
+      operationId: createSubnet
+      x-infrapi-rbac: {grant: cluster}
+```
+
+`infrapi-cli app add subnet --grant cluster` writes it on the resource's
+create, replace and delete, its list and get left to namespace roles.
+
 ## 4. Run it, register it
 
 In a second terminal:

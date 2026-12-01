@@ -226,6 +226,25 @@ func TestAdd(t *testing.T) {
 			t.Errorf("api/zz_generated.go has no %q:\n%s", want, types)
 		}
 	}
+	// writes only a cluster rolebinding grants; reads a namespace role's
+	if _, err := Add(root, Resource{Name: "subnet", Grant: GrantCluster}); err != nil {
+		t.Fatal(err)
+	}
+	c = read(t, contract)
+	if n := strings.Count(c, "x-infrapi-rbac: {grant: cluster}"); n != 3 {
+		t.Errorf("%d operations granted by the cluster, want 3 (create, replace, delete):\n%s", n, c)
+	}
+	for _, op := range []string{"createSubnet", "replaceSubnet", "deleteSubnet"} {
+		if !strings.Contains(c, "operationId: "+op+"\n      x-infrapi-rbac: {grant: cluster}\n") {
+			t.Errorf("%s is not granted by the cluster", op)
+		}
+	}
+	if _, err := Add(root, Resource{Name: "zone", Cluster: true, Grant: GrantCluster}); err == nil {
+		t.Error("a cluster-scoped resource with --grant cluster: added")
+	}
+	if _, err := Add(root, Resource{Name: "zone", Grant: "provider"}); err == nil {
+		t.Error("--grant provider: added")
+	}
 }
 
 // Generate follows the contract: the fields' types, required or not, an

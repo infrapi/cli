@@ -68,7 +68,7 @@ The project starts on Kut `v0.1.0` and Go 1.27.4.
 ## app add
 
 ```bash
-infrapi-cli app add vm [--singular vm] [--plural vms] [--kind VM] [--cluster] [--version v1]
+infrapi-cli app add vm [--singular vm] [--plural vms] [--kind VM] [--cluster] [--grant cluster] [--version v1]
 ```
 
 The resource is named singular or plural, `vm` or `vms`: the other form is
@@ -87,6 +87,17 @@ added with the first one; the API sets it, as Kayra does its objects'. The
 contract's other lines, comments included, are kept as they are. Then it generates, and writes
 `internal/<name>/vms.go`, the operations answering `501 Not Implemented`,
 and `vms_test.go`, a test of each.
+
+`--grant cluster` reserves the resource's writes to the platform:
+`createVM`, `replaceVM` and `deleteVM` get `x-infrapi-rbac: {grant:
+cluster}`, and Kayra grants them through a cluster rolebinding only, never
+a namespace role. Its reads, `listVMs` and `getVM`, stay a namespace
+role's: `infrapi-cli app add subnet --grant cluster`, subnets the
+platform's providers create and the namespaces use. See [Rights only a
+cluster binding
+grants](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants).
+A cluster-scoped resource takes no `--grant`: the cluster grants it
+anyway.
 
 It refuses a resource whose paths or schema the contract has, and never
 writes over `vms.go` or `vms_test.go`. With more than one contract,

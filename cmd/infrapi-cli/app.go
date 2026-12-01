@@ -57,6 +57,7 @@ func appCommand() *cli.Command {
 					&cli.StringFlag{Name: "plural", Usage: "its paths' name, plural: environments (default: from <resource>)"},
 					&cli.StringFlag{Name: "kind", Usage: "its schema's, its Go type's name (default: from the singular, VM for vm)"},
 					&cli.BoolFlag{Name: "cluster", Usage: "outside the namespaces: /apis/<group>/<version>/<plural>"},
+					&cli.StringFlag{Name: "grant", Value: app.GrantNamespace, Usage: "who grants its writes (create, replace, delete): namespace, a namespace role; or cluster, a cluster rolebinding of the platform's only (x-infrapi-rbac). Its reads stay a namespace role's"},
 					&cli.StringFlag{Name: "version", Usage: "the contract's version, with more than one"},
 				},
 				Action: runAppAdd,
@@ -171,7 +172,7 @@ func runAppAdd(_ context.Context, cmd *cli.Command) error {
 	}
 	a, err := app.Add(root, app.Resource{
 		Name: cmd.Args().First(), Singular: cmd.String("singular"), Plural: cmd.String("plural"), Kind: cmd.String("kind"),
-		Cluster: cmd.Bool("cluster"), Version: cmd.String("version"),
+		Cluster: cmd.Bool("cluster"), Grant: cmd.String("grant"), Version: cmd.String("version"),
 	})
 	out := ui.Stdout()
 	if a.Contract != "" {
@@ -184,8 +185,11 @@ func runAppAdd(_ context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(out, "\n  %s: %s, each answering 501 until written.\n  %s: its fields in %s, then %s.\n\n",
-		ui.Bold("operations"), strings.Join(a.Ops, ", "), ui.Bold("next"), ui.Name(a.Contract), ui.Cmd("infrapi-cli app generate"))
+	_, _ = fmt.Fprintf(out, "\n  %s: %s, each answering 501 until written.\n", ui.Bold("operations"), strings.Join(a.Ops, ", "))
+	if cmd.String("grant") == app.GrantCluster {
+		_, _ = fmt.Fprintf(out, "  %s: its create, replace and delete by a cluster rolebinding only (x-infrapi-rbac), its list and get by a namespace role too.\n", ui.Bold("grant"))
+	}
+	_, _ = fmt.Fprintf(out, "  %s: its fields in %s, then %s.\n\n", ui.Bold("next"), ui.Name(a.Contract), ui.Cmd("infrapi-cli app generate"))
 	return nil
 }
 
