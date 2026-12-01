@@ -20,7 +20,8 @@ creating one through the gateway:
 8. [Call it](#8-call-it)
 9. [Write it](#9-write-it)
 10. [Change it](#10-change-it)
-11. [Ship it](#11-ship-it)
+11. [Reserve a resource to the platform](#11-reserve-a-resource-to-the-platform)
+12. [Ship it](#12-ship-it)
 
 Every command runs in the project made by `infrapi-cli app init compute` with
 its defaults: group `compute.infrapi.io`, Kayra's domain `infrapi.io`,
@@ -197,7 +198,8 @@ grants](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#rights-
 ```
 
 `infrapi-cli app add subnet --grant cluster` writes it on the resource's
-create, replace and delete, its list and get left to namespace roles.
+create, replace and delete, its list and get left to namespace roles: see
+[step 11](#11-reserve-a-resource-to-the-platform).
 
 ## 4. Run it, register it
 
@@ -653,7 +655,159 @@ sync endpoints, and its registration names a reconcile mode calling them
 (see Kayra's
 [subscriptions](https://github.com/infrapi/kayra/blob/main/docs/architecture/subscriptions.md#http-step-pipeline)).
 
-## 11. Ship it
+## 11. Reserve a resource to the platform
+
+Some objects are the platform's to make, in the namespaces: subnets, say,
+which the platform's providers create and the namespaces' users only list
+and use. The API reserves their writes in its contract, and Kayra grants
+them through a cluster rolebinding only, never a namespace role, whatever
+the namespace's admins write (see [Rights only a cluster binding
+grants](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants)).
+
+```bash
+infrapi-cli app add subnet --grant cluster
+# singular subnet, plural subnets
+# …
+#   operations: ListSubnets, CreateSubnet, GetSubnet, ReplaceSubnet, DeleteSubnet, each answering 501 until written.
+#   grant: its create, replace and delete by a cluster rolebinding only (x-infrapi-rbac), its list and get by a namespace role too.
+```
+
+`createSubnet`, `replaceSubnet` and `deleteSubnet` now say
+`x-infrapi-rbac: {grant: cluster}` in `api/compute-v1.yaml`. Restart
+`infrapi-cli app run`, then register the API again: Kayra reads them with
+its spec.
+
+```bash
+infrapi-cli app register
+```
+
+The providers get them from a cluster group, a cluster role naming the API
+and the resource (a `"*"` there would not grant the reserved verbs), and a
+binding, of every namespace (`"*"`). Here `dev-admin`'s group is the
+providers'; scope them to `acme` for that namespace alone. `acme`'s users
+get every right on `compute` in their namespace, `"*"`: creating a subnet
+stays out of it.
+
+**infrapi-cli**
+
+```bash
+M='"metadata": {"namespace": "*", "region": "eu-west-1", "platform": "sandbox"}'
+infrapi-cli create clustergroups \
+  -d "{\"name\": \"compute-providers\", $M, \"groups\": [\"sandbox-core-sysadmin\"]}"
+infrapi-cli create clusterroles \
+  -d "{\"name\": \"subnet-provider\", $M, \"rules\": [{\"apis\": [\"compute.infrapi.io\"], \"resources\": [\"subnets\"], \"verbs\": [\"*\"]}]}"
+infrapi-cli create clusterrolebindings \
+  -d "{\"name\": \"compute-providers\", $M, \"role\": \"subnet-provider\", \"groups\": [\"compute-providers\"]}"
+
+infrapi-cli create roles -n acme \
+  -d "{\"name\": \"compute-user\", $META, \"rules\": [{\"apis\": [\"compute.infrapi.io\"], \"resources\": [\"*\"], \"verbs\": [\"*\"]}]}"
+infrapi-cli create rolebindings -n acme \
+  -d "{\"name\": \"devs-compute-user\", $META, \"role\": \"compute-user\", \"groups\": [\"devs\"]}"
+```
+
+**curl**
+
+```bash
+A=$GW/apis/authorization.infrapi.io/v1
+M='"metadata": {"namespace": "*", "region": "eu-west-1", "platform": "sandbox"}'
+curl -s -X POST $A/clustergroups "${H[@]}" \
+  -d "{\"name\": \"compute-providers\", $M, \"groups\": [\"sandbox-core-sysadmin\"]}"
+curl -s -X POST $A/clusterroles "${H[@]}" \
+  -d "{\"name\": \"subnet-provider\", $M, \"rules\": [{\"apis\": [\"compute.infrapi.io\"], \"resources\": [\"subnets\"], \"verbs\": [\"*\"]}]}"
+curl -s -X POST $A/clusterrolebindings "${H[@]}" \
+  -d "{\"name\": \"compute-providers\", $M, \"role\": \"subnet-provider\", \"groups\": [\"compute-providers\"]}"
+
+curl -s -X POST $NS/roles "${H[@]}" \
+  -d "{\"name\": \"compute-user\", $META, \"rules\": [{\"apis\": [\"compute.infrapi.io\"], \"resources\": [\"*\"], \"verbs\": [\"*\"]}]}"
+curl -s -X POST $NS/rolebindings "${H[@]}" \
+  -d "{\"name\": \"devs-compute-user\", $META, \"role\": \"compute-user\", \"groups\": [\"devs\"]}"
+```
+
+**OpenTofu/Terraform**
+
+```hcl
+resource "kayra_cluster_group" "compute_providers" {
+  name     = "compute-providers"
+  metadata = { namespace = "*", region = "eu-west-1", platform = "sandbox" }
+  groups   = ["sandbox-core-sysadmin"]
+}
+
+resource "kayra_cluster_role" "subnet_provider" {
+  name     = "subnet-provider"
+  metadata = { namespace = "*", region = "eu-west-1", platform = "sandbox" }
+  rules = [
+    { apis = ["compute.infrapi.io"], resources = ["subnets"], verbs = ["*"] },
+  ]
+}
+
+resource "kayra_cluster_role_binding" "compute_providers" {
+  name     = "compute-providers"
+  metadata = { namespace = "*", region = "eu-west-1", platform = "sandbox" }
+  role     = kayra_cluster_role.subnet_provider.name
+  groups   = [kayra_cluster_group.compute_providers.name]
+}
+
+resource "kayra_role" "compute_user" {
+  namespace = "acme"
+  name      = "compute-user"
+  metadata  = { namespace = "acme", region = "eu-west-1", platform = "sandbox" }
+  rules = [
+    { apis = ["compute.infrapi.io"], resources = ["*"], verbs = ["*"] },
+  ]
+}
+
+resource "kayra_role_binding" "devs_compute_user" {
+  namespace = "acme"
+  name      = "devs-compute-user"
+  metadata  = { namespace = "acme", region = "eu-west-1", platform = "sandbox" }
+  role      = kayra_role.compute_user.name
+  groups    = [kayra_group.devs.name]
+}
+```
+
+Then call it. `dev-admin`, a provider, reaches `CreateSubnet`, not written
+yet; `jdoe` lists the subnets, but Kayra refuses it the writes before your
+code runs, and refuses `acme`'s admins a namespace role granting them:
+
+**infrapi-cli**
+
+```bash
+infrapi-cli create subnets -n acme -d '{"name": "app"}'
+# Error: Not Implemented (501): CreateSubnet is not implemented yet
+
+infrapi-cli get subnets -n acme --context dev-jdoe
+# Error: Not Implemented (501): ListSubnets is not implemented yet
+
+infrapi-cli create subnets -n acme -d '{"name": "app"}' --context dev-jdoe
+# Error: Forbidden (403): api "compute.infrapi.io" grants "create" on "subnets" by a cluster rolebinding only (x-infrapi-rbac grant: cluster), …
+
+infrapi-cli auth can-i delete subnets --namespace acme --context dev-jdoe
+# no
+# infrapi-cli: api "compute.infrapi.io" grants "delete" on "subnets" by a cluster rolebinding only (x-infrapi-rbac grant: cluster), …
+
+infrapi-cli create roles -n acme \
+  -d "{\"name\": \"subnet-maker\", $META, \"rules\": [{\"apis\": [\"compute.infrapi.io\"], \"resources\": [\"subnets\"], \"verbs\": [\"create\"]}]}"
+# Error: Bad Request (400): rules[0]: "create" on resource "subnets" of api "compute.infrapi.io" is granted by a cluster rolebinding only (its x-infrapi-rbac grant is cluster), never by a namespace role
+```
+
+**curl**
+
+```bash
+SUBNETS=$GW/apis/compute.infrapi.io/v1/namespaces/acme/subnets
+
+curl -s -X POST $SUBNETS "${H[@]}" -d '{"name": "app"}'
+# {"title":"Not Implemented","status":501,"detail":"CreateSubnet is not implemented yet",…}
+
+curl -s -X POST $SUBNETS -H "Authorization: Bearer $JDOE" -H "Content-Type: application/json" -d '{"name": "app"}'
+# {"title":"Forbidden","status":403,"detail":"api \"compute.infrapi.io\" grants \"create\" on \"subnets\" by a cluster rolebinding only …",…}
+```
+
+`GET /apis` lists what the API reserves, each resource's `cluster_grant`
+(`"cluster_grant": ["create", "delete", "update"]`). [Build an EC2 instance
+API](https://infrapi.github.io/learn/build-an-ec2-api-with-kut/) writes
+the subnets on EC2, and lets instances launch in them.
+
+## 12. Ship it
 
 | | Run | |
 |---|---|---|
@@ -691,7 +845,7 @@ Makefile and the CI, and the CI reads a token for it, `GOPRIVATE_TOKEN`
 (see infrapi/ci). On your machine, `git` needs the same access:
 `git config --global url."git@gitlab.example.com:".insteadOf "https://gitlab.example.com/"`.
 
-## 12. Manage it with OpenTofu
+## 13. Manage it with OpenTofu
 
 The API's users can manage its objects with OpenTofu or Terraform, through
 a provider generated from the same contract.
@@ -772,7 +926,7 @@ a provider generated from the same contract.
    in the namespace. `tofu import compute_vm.web acme/web-1` imports a vm
    that exists, with its id, `<namespace>/<name>`.
 
-6. Release it, signed. A tag `v<x.y.z>` releases the API as in step 11.
+6. Release it, signed. A tag `v<x.y.z>` releases the API as in step 12.
    Then the CI runs GoReleaser a second time, with
    `.goreleaser.terraform.yaml`, because `--terraform` set
    `terraform-provider: true` in it. That run appends the provider to the

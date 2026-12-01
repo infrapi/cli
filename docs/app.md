@@ -144,7 +144,7 @@ It gives the project its provider, once:
   prefix (`COMPUTE_URL`), the URL's example;
 - `terraform-registry-manifest.json`, what the registries read;
 - `.goreleaser.terraform.yaml`, the provider's signed release (see
-  [Release it](develop/develop-an-api.md#12-manage-it-with-opentofu));
+  [Release it](develop/develop-an-api.md#13-manage-it-with-opentofu));
 - [terraform-provider-generator](https://github.com/infrapi/terraform-provider-generator)
   as a tool in `go.mod`, run with `go tool`.
 
