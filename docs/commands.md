@@ -454,7 +454,7 @@ infrapi-cli delete subscriptions -n acme vault.infrapi.io
 # cluster-scoped: addressed as .../<resource>, never in a namespace
 infrapi-cli create apiregistrations -d '{"name": "vault.infrapi.io", "short_name": "vault", "owner": "sre"}'
 infrapi-cli get apiregistrations
-infrapi-cli create clustergroups -d '{"name": "g", "metadata": {...}, "groups": [...]}'
+infrapi-cli create clustergroups acme-admins --set metadata.namespace=acme --set groups=sandbox-acme-admins
 ```
 
 **curl**
@@ -483,7 +483,7 @@ curl -s http://localhost:8080/apis/catalog.infrapi.io/v1/apiregistrations \
   -H "Authorization: Bearer $TOKEN"
 curl -s -X POST http://localhost:8080/apis/authorization.infrapi.io/v1/clustergroups \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"name": "g", "metadata": {...}, "groups": [...]}'
+  -d '{"name": "acme-admins", "metadata": {"namespace": "acme"}, "groups": ["sandbox-acme-admins"]}'
 ```
 
 **OpenTofu/Terraform**
@@ -510,7 +510,65 @@ exactly how Kayra's own collection vs. item routes already distinguish
 the two) — there is no separate `list` verb. `create` is `POST`,
 `update` is `PUT`, `patch` is `PATCH`, `delete` is `DELETE` —
 `update`/`patch`/`delete` all require `<name>`; `create`/`update`/
-`patch` all require a body, but for an action (below).
+`patch` all require a body, but for an action (below). A `create`'s
+`<name>` is the body's `name`: `create namespaces acme` posts
+`{"name": "acme"}`.
+
+### The body: --set, and the contract
+
+Every API serves its contract at `<root>/-/openapi.json`, Kayra's groups
+too, and `create`, `update` and `patch` read it:
+
+- **`<verb> <resource> --help` lists what the operation takes**, its
+  fields, their types, which are required, their values (an enum, bounds),
+  read-only ones left out:
+
+  ```bash
+  infrapi-cli create clustergroups --help
+  # POST /apis/authorization.infrapi.io/v1/clustergroups createClusterGroup
+  # Create a cluster group, or replace the one of that name.
+  # …
+  # FIELDS (--set key=value; * required; read-only ones left out)
+  # FIELD               TYPE      DESCRIPTION
+  # name*               string    Its name.
+  # apis                []string  Registered APIs, by group, calling with their own identity; exact names.
+  # groups              []string  Groups, as Kayra resolves a caller's, sandbox-sre-sysadmin; never a DN.
+  # metadata.namespace  string    Its namespace. … or to every namespace when "*".
+  # …
+  ```
+
+- **`--set key=value` sets a field** (`-s`, repeatable), a nested one by
+  its dotted path, its value typed by the contract: an integer, a number,
+  a boolean as such, a list split on commas. A field the body doesn't
+  have, or a read-only one, is refused:
+
+  ```bash
+  infrapi-cli create vms -n acme web-1 --set cpus=2 --set size=small
+  infrapi-cli create clustergroups acme-admins --set metadata.namespace=acme \
+    --set groups=sandbox-acme-admins,sandbox-core-sysadmin
+  infrapi-cli patch vms -n acme web-1 --set cpus=4
+  ```
+
+- **`--data` and `--filename` take JSON or YAML**, `--set` applied on top.
+  A list of objects, a role's `rules` say, goes there:
+
+  ```bash
+  infrapi-cli create clusterroles acme-reader --set metadata.namespace=acme \
+    -d 'rules: [{apis: [compute.infrapi.io], resources: [vms], verbs: [get, list]}]'
+  ```
+
+- **The request is checked against the contract before it is sent,** by
+  the validator infrapi/kut runs on the server: what the API would answer
+  `400` is refused, and nothing is sent.
+
+  ```bash
+  infrapi-cli create namespaces Bad_Name
+  # infrapi-cli: create: request body has an error: doesn't match schema #/components/schemas/Namespace: Error at "/name": string doesn't match the regular expression "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" (checked against system.infrapi.io's contract: nothing sent)
+  ```
+
+An API that serves no contract is called as before, with a warning:
+nothing is checked, and `--set` needs `--data` instead. `get` and
+`delete` don't read it.
 
 ### Actions
 

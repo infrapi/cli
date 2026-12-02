@@ -130,7 +130,7 @@ func TestVerbsResolveResourceAndNamespace(t *testing.T) {
 	if err := run("get", "vms"); err == nil || !strings.Contains(err.Error(), "is namespaced") {
 		t.Fatalf("no namespace: %v", err)
 	}
-	if err := run("auth", "ctx", "ns", "thetenant"); err != nil {
+	if err := run("auth", "ctx", "ns", "acme"); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"get", "vms"}, {"get", "vm.compute.infrapi.io", "-n", "core"}, {"get", "namespaces"}} {
@@ -138,7 +138,7 @@ func TestVerbsResolveResourceAndNamespace(t *testing.T) {
 			t.Fatalf("%v: %v", args, err)
 		}
 	}
-	want := []string{"/apis/compute.infrapi.io/v1/namespaces/thetenant/vms", "/apis/compute.infrapi.io/v1/namespaces/core/vms", "/apis/system.infrapi.io/v1/namespaces"}
+	want := []string{"/apis/compute.infrapi.io/v1/namespaces/acme/vms", "/apis/compute.infrapi.io/v1/namespaces/core/vms", "/apis/system.infrapi.io/v1/namespaces"}
 	if strings.Join(paths, " ") != strings.Join(want, " ") {
 		t.Errorf("paths %v, want %v", paths, want)
 	}
@@ -147,7 +147,7 @@ func TestVerbsResolveResourceAndNamespace(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, _ := clicontext.Load()
-	if f.Contexts["dev"].Namespace != "thetenant" {
+	if f.Contexts["dev"].Namespace != "acme" {
 		t.Errorf("namespace after a new token: %q", f.Contexts["dev"].Namespace)
 	}
 	if err := run("auth", "ctx", "ns", "--unset"); err != nil {

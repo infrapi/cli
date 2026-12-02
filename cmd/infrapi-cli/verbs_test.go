@@ -28,6 +28,10 @@ func verbServer(t *testing.T) (*[]request, func(args ...string) error) {
 				{"name":"vms","namespaced":true},{"name":"vms/reboot","namespaced":true},{"name":"flavors"}]}]`))
 			return
 		}
+		if strings.HasSuffix(r.URL.Path, "/-/openapi.json") {
+			http.NotFound(w, r) // an API without a contract: nothing checked
+			return
+		}
 		b, _ := io.ReadAll(r.Body)
 		got = append(got, request{r.Method, r.URL.RequestURI(), r.Header.Get("Content-Type"), string(b), r.ContentLength})
 		_, _ = w.Write([]byte(`{"name":"web"}`))

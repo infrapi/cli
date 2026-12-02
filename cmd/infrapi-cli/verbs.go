@@ -13,12 +13,19 @@
 // update vms/reboot web is PUT .../vms/web/reboot, its body optional.
 // --field-selector k=v,... adds query parameters; --raw <path> sends any
 // path of the server, discovery skipped.
+//
+// A body is --data or --filename, JSON or YAML, and --set key=value on
+// top, each value typed by the API's contract (see contract.go): create
+// vms web-1 --set cpus=2. A create's <name> is the body's name. The
+// request is checked against the contract before it is sent, and
+// <verb> <resource> --help lists the fields the operation takes.
 package main
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -29,7 +36,9 @@ import (
 
 	"github.com/infrapi/cli/internal/ui"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/urfave/cli/v3"
+	"gopkg.in/yaml.v3"
 
 	"github.com/infrapi/cli/internal/clicontext"
 )
@@ -39,7 +48,7 @@ import (
 type nameMode int
 
 const (
-	nameNone     nameMode = iota // create: always the collection, never one item
+	nameNone     nameMode = iota // create: always the collection; a <name> is the body's
 	nameOptional                 // get: list the collection when absent, that one item when given — kubectl's own `get` does the same
 	nameRequired                 // update/patch/delete: always exactly one item
 )
@@ -68,8 +77,31 @@ func verbCommands() []*cli.Command {
 	}
 }
 
+// verbs are the verbs' methods and specs, by name, for their --help.
+var verbs = map[string]struct {
+	method string
+	spec   verbSpec
+}{}
+
+func init() {
+	// <verb> <resource> --help: the operation's fields, from the contract
+	// (verbHelp); every other help as urfave/cli shows it
+	show := cli.ShowCommandHelp
+	cli.ShowCommandHelp = func(ctx context.Context, cmd *cli.Command, name string) error {
+		v, ok := verbs[cmd.Name]
+		if ok && cmd.Root() != cmd && cmd.Root().Command(cmd.Name) == cmd && cmd.Command(name) == nil {
+			return verbHelp(ctx, cmd, cmd.Name, v.method, v.spec)
+		}
+		return show(ctx, cmd, name)
+	}
+}
+
 func verbCommand(verb, method string, spec verbSpec) *cli.Command {
-	argsUsage := "<resource> | <resource>/<action> <name> | --raw <path>"
+	verbs[verb] = struct {
+		method string
+		spec   verbSpec
+	}{method, spec}
+	argsUsage := "<resource> [<name>] | <resource>/<action> <name> | --raw <path>"
 	switch spec.name {
 	case nameOptional:
 		argsUsage = "<resource>[/<action>] [<name>] | --raw <path>"
@@ -87,8 +119,9 @@ func verbCommand(verb, method string, spec verbSpec) *cli.Command {
 	}
 	if spec.requireBody {
 		flags = append(flags,
-			&cli.StringFlag{Name: "data", Aliases: []string{"d"}, Usage: "request body, as a raw JSON string"},
-			&cli.StringFlag{Name: "filename", Aliases: []string{"f"}, Usage: "request body, read from a file (\"-\" for stdin)"},
+			&cli.StringSliceFlag{Name: "set", Aliases: []string{"s"}, Usage: "a field of the body, key=value, typed by the API's contract (repeatable): --set cpus=2 --set metadata.namespace=acme --set groups=a,b; <verb> <resource> --help lists them"},
+			&cli.StringFlag{Name: "data", Aliases: []string{"d"}, Usage: "request body, JSON or YAML; --set applies on top"},
+			&cli.StringFlag{Name: "filename", Aliases: []string{"f"}, Usage: "request body, JSON or YAML, read from a file (\"-\" for stdin); --set applies on top"},
 		)
 	}
 
@@ -97,6 +130,8 @@ func verbCommand(verb, method string, spec verbSpec) *cli.Command {
 		Usage:     usage,
 		ArgsUsage: argsUsage,
 		Flags:     flags,
+		// --set's commas belong to its value: groups=a,b
+		DisableSliceFlagSeparator: true,
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return runVerb(ctx, cmd, verb, method, spec)
 		},
@@ -121,6 +156,12 @@ func runVerb(ctx context.Context, cmd *cli.Command, verb, method string, spec ve
 		}
 	}
 	if raw := cmd.String("raw"); raw != "" {
+		if len(cmd.StringSlice("set")) > 0 {
+			return fmt.Errorf("%s: --set needs a <resource>, its contract: with --raw, send --data", verb)
+		}
+		if body, err = jsonBody(body); err != nil {
+			return fmt.Errorf("%s: %w", verb, err)
+		}
 		return runRaw(ctx, cmd, c, verb, method, raw, body)
 	}
 
@@ -143,13 +184,13 @@ func runVerb(ctx context.Context, cmd *cli.Command, verb, method string, spec ve
 	switch {
 	case action != "" && name == "":
 		return fmt.Errorf("%s: %s is an action on an item: infrapi-cli %s %s <name>", verb, ref.Resource, verb, typed)
-	case action == "" && spec.name == nameRequired && name == "",
-		action == "" && spec.name == nameNone && name != "":
+	case action == "" && spec.name == nameRequired && name == "":
 		return verbUsage(verb, spec)
 	}
-	// an action's body is its API's to require: none sent when none given
-	if spec.requireBody && action == "" && len(body) == 0 {
-		return fmt.Errorf("%s: a request body is required (--data or --filename)", verb)
+	// a create's <name> is its body's: the collection is posted to
+	createName := ""
+	if action == "" && spec.name == nameNone {
+		createName, name = name, ""
 	}
 	query, err := fieldSelector(cmd)
 	if err != nil {
@@ -173,6 +214,34 @@ func runVerb(ctx context.Context, cmd *cli.Command, verb, method string, spec ve
 		path += "?" + query
 	}
 
+	// the contract, when the API serves one: --set typed by it, the
+	// request checked against it before it is sent
+	var k *contract
+	var kerr error
+	sets := cmd.StringSlice("set")
+	if spec.requireBody {
+		k, kerr = fetchContract(ctx, c, ref)
+		updateName := ""
+		if verb == "update" && action == "" {
+			updateName = name
+		}
+		if body, err = buildBody(k, kerr, method, path, body, sets, createName, updateName); err != nil {
+			return fmt.Errorf("%s: %w", verb, err)
+		}
+		// an action's body is its API's to require: none sent when none given
+		if action == "" && len(body) == 0 {
+			return fmt.Errorf("%s: a request body is required: --set, --data or --filename (infrapi-cli %s %s --help lists its fields)", verb, verb, typed)
+		}
+	}
+	switch {
+	case k != nil:
+		if err := k.check(ctx, method, path, body); err != nil {
+			return fmt.Errorf("%s: %s (checked against %s's contract: nothing sent)", verb, err, ref.Api)
+		}
+	case kerr != nil && spec.requireBody:
+		_, _ = fmt.Fprintf(ui.Stderr(), "%s %s: not checked before sending\n", ui.Warn("warning:"), kerr)
+	}
+
 	status, respBody, err := doVerbRequest(ctx, c, method, path, body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", verb, err)
@@ -183,6 +252,66 @@ func runVerb(ctx context.Context, cmd *cli.Command, verb, method string, spec ve
 	return printVerbResponse(os.Stdout, os.Stderr, output, verb, ref.Base(), name, namespace, respBody)
 }
 
+// buildBody is the request's JSON body: --data or --filename, JSON or
+// YAML, a create's <name> as its name, then each --set, typed by the
+// operation's body in the contract k; an update's <name> as its name
+// when the body has none. nil when nothing was given.
+func buildBody(k *contract, kerr error, method, path string, base []byte, sets []string, createName, updateName string) ([]byte, error) {
+	empty := len(bytes.TrimSpace(base)) == 0
+	if len(sets) == 0 && createName == "" && (updateName == "" || empty) {
+		return jsonBody(base)
+	}
+	body := map[string]any{}
+	if !empty {
+		if err := yaml.Unmarshal(base, &body); err != nil {
+			return nil, fmt.Errorf("the body is not a JSON or YAML object: %w", err)
+		}
+	}
+	var schema *openapi3.Schema
+	if k != nil {
+		route, _ := k.operation(method, pathOnly(path))
+		schema = bodySchema(route)
+	}
+	if len(sets) > 0 && schema == nil {
+		if kerr != nil {
+			return nil, fmt.Errorf("--set needs the API's contract: %w; send --data instead", kerr)
+		}
+		return nil, errors.New("--set: the contract gives this operation no JSON body; send --data instead")
+	}
+	if createName != "" {
+		if cur, ok := body["name"]; ok && cur != createName {
+			return nil, fmt.Errorf("<name> %q, but the body's name is %v", createName, cur)
+		}
+		body["name"] = createName
+	}
+	for _, set := range sets {
+		if err := applySet(body, schema, set); err != nil {
+			return nil, err
+		}
+	}
+	if _, ok := body["name"]; !ok && updateName != "" && schema != nil && schema.Properties["name"] != nil {
+		body["name"] = updateName
+	}
+	return json.Marshal(body)
+}
+
+// jsonBody is a --data or --filename body as JSON: a JSON one as it was
+// given, a YAML one converted.
+func jsonBody(b []byte) ([]byte, error) {
+	if len(bytes.TrimSpace(b)) == 0 || json.Valid(b) {
+		return b, nil
+	}
+	var v any
+	if err := yaml.Unmarshal(b, &v); err != nil {
+		return nil, fmt.Errorf("the body is neither JSON nor YAML: %w", err)
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("the body, as JSON: %w", err)
+	}
+	return out, nil
+}
+
 func verbUsage(verb string, spec verbSpec) error {
 	nameUsage := ""
 	switch spec.name {
@@ -190,6 +319,9 @@ func verbUsage(verb string, spec verbSpec) error {
 		nameUsage = " [<name>]"
 	case nameRequired:
 		nameUsage = " <name>"
+	}
+	if spec.name == nameNone {
+		nameUsage = " [<name>]"
 	}
 	return fmt.Errorf("%s: usage: infrapi-cli %s <resource>[.<api group>]%s [-n <namespace>], infrapi-cli %s <resource>/<action> <name>, or infrapi-cli %s --raw <path>",
 		verb, verb, nameUsage, verb, verb)

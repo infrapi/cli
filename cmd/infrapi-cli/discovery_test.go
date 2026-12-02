@@ -61,16 +61,16 @@ func TestMatchResource(t *testing.T) {
 func TestNamespaceFor(t *testing.T) {
 	ns := resourceRef{Api: "compute.infrapi.io", Resource: "vms", Namespaced: true}
 	cluster := resourceRef{Api: "system.infrapi.io", Resource: "namespaces"}
-	ctx := clicontext.Context{Namespace: "thetenant"}
+	ctx := clicontext.Context{Namespace: "acme"}
 	for _, c := range []struct {
 		ref        resourceRef
 		flag, want string
 		c          clicontext.Context
 	}{
-		{ns, "", "thetenant", ctx},
+		{ns, "", "acme", ctx},
 		{ns, "core", "core", ctx},
 		{cluster, "core", "", ctx},
-		{resourceRef{Unknown: true}, "", "thetenant", ctx},
+		{resourceRef{Unknown: true}, "", "acme", ctx},
 	} {
 		if got, err := namespaceFor(c.ref, c.flag, c.c); err != nil || got != c.want {
 			t.Errorf("%+v %q: %q %v, want %q", c.ref, c.flag, got, err, c.want)
