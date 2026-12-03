@@ -191,3 +191,42 @@ func TestVerbsRawYAML(t *testing.T) {
 		t.Errorf("sent %+v", *got)
 	}
 }
+
+// A spec without the write's body, generated from the routes say: --help
+// says so rather than list no fields.
+func TestVerbsHelpNoBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/apis":
+			_, _ = w.Write([]byte(`[{"api":"compute.infrapi.io","version":"v1","resources":[{"name":"hosts","namespaced":false}]}]`))
+		case "/apis/compute.infrapi.io/v1/-/openapi.json":
+			_, _ = w.Write([]byte(`{"openapi":"3.0.3","info":{"title":"compute","version":"v1"},"paths":{"/apis/compute.infrapi.io/v1/hosts":{"post":{"responses":{"201":{"description":"ok"}}}}}}`))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("INFRAPI_CONTEXT_FILE", filepath.Join(t.TempDir(), "config"))
+	run := func(args ...string) error {
+		return newRoot().Run(context.Background(), append([]string{"infrapi-cli"}, args...))
+	}
+	if err := run("auth", "ctx", "set", "dev", "--server", srv.URL, "--token", "t"); err != nil {
+		t.Fatal(err)
+	}
+	stderr := filepath.Join(t.TempDir(), "stderr")
+	f, err := os.Create(stderr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := os.Stderr
+	os.Stderr = f
+	t.Cleanup(func() { os.Stderr = saved })
+	quiet(t)
+	if err := run("create", "hosts", "--help"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(stderr)
+	if !strings.Contains(string(b), "-/openapi.json describes no body for POST /apis/compute.infrapi.io/v1/hosts, nor an operationId: a spec generated from its routes") {
+		t.Errorf("stderr: %s", b)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -72,6 +73,15 @@ func verbHelp(ctx context.Context, cmd *cli.Command, verb, method string, spec v
 
 	body := bodySchema(route)
 	if body == nil {
+		if method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch {
+			// a write with no body: a spec generated from the routes, not
+			// the API's contract, an older release's say
+			why := ""
+			if op.OperationID == "" {
+				why = ", nor an operationId: a spec generated from its routes, not its contract? An older release of " + ref.Api + " may serve one"
+			}
+			_, _ = fmt.Fprintf(ui.Stderr(), "%s %s describes no body for %s %s%s\n", ui.Warn("note:"), k.url, method, route.Path, why)
+		}
 		return usageLine(w, verb, typed, ref, nil)
 	}
 	if body.Description != "" {
