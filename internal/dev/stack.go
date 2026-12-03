@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -656,5 +657,46 @@ func (s *Stack) Doctor(ctx context.Context) []Check {
 	} else {
 		checks = append(checks, Check{Name: "proxy", OK: true, Optional: true, Detail: "none: https_proxy, http_proxy, no_proxy unset"})
 	}
+	if c, ok := s.rootlessNetwork(ctx); ok {
+		checks = append(checks, c)
+	}
 	return checks
 }
+
+// rootlessNetwork checks rootless podman's network namespace, where the
+// stack's containers live: pasta copies the host's routes when it creates
+// it, and never again. Started before a VPN, or across a network change,
+// it may keep no default route: the gateway then can't reach an API on the
+// host (502, "Network is unreachable"). Linux and rootless podman only; no
+// check when the host has no default route, or the routes can't be read.
+func (s *Stack) rootlessNetwork(ctx context.Context) (Check, bool) {
+	if s.Engine != "podman" || !rootless() {
+		return Check{}, false
+	}
+	route := func(args ...string) (string, bool) {
+		out, err := s.exec(ctx, Cmd{Dir: s.Dir, Args: args, Capture: true}, io.Discard, io.Discard)
+		if err != nil {
+			return "", false
+		}
+		line, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
+		return line, true
+	}
+	host, ok := route("ip", "-4", "route", "show", "default")
+	if !ok || host == "" {
+		return Check{}, false
+	}
+	ns, ok := route(s.Engine, "unshare", "--rootless-netns", "ip", "-4", "route", "show", "default")
+	if !ok {
+		return Check{}, false
+	}
+	if ns != "" {
+		return Check{Name: "network", OK: true, Detail: "rootless: " + ns}, true
+	}
+	return Check{Name: "network", Detail: "podman's rootless network has no default route, the host has one (" + host + "): " +
+		"the network changed since it started (a VPN?), and the gateway can't reach your API on the host. " +
+		"infrapi-cli dev down, podman stop -a (every container), then infrapi-cli dev up"}, true
+}
+
+// rootless is whether podman runs rootless here: Linux, not root. It is a
+// variable for the tests.
+var rootless = func() bool { return runtime.GOOS == "linux" && os.Geteuid() != 0 }

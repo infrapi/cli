@@ -19,7 +19,7 @@ file, `dev.yaml`, an API project's (`infrapi-cli app init`, see [app](app.md)).
 | Command | What it does | How |
 |---|---|---|
 | `dev init` | renders the stack beside `dev.yaml`, into `.infrapi-dev/`; writes `dev.yaml` first when there is none | Go |
-| `dev doctor` | checks the prerequisites: podman or docker, its compose, go, the proxy | `<engine> --version`, `<engine> compose version`, `go version` |
+| `dev doctor` | checks the prerequisites: podman or docker, its compose, go, the proxy; rootless podman's network has a default route when the host has one | `<engine> --version`, `<engine> compose version`, `go version`, `ip -4 route show default`, on the host and in `podman unshare --rootless-netns` |
 | `dev render [--new-keys] [--force]` | shows what `dev.yaml` changes in `.infrapi-dev/`, as a diff; `--force` writes it | Go |
 | `dev build` | builds `kayra-dev:local` from `kayra.src` | `podman build --format docker`, or `docker build` |
 | `dev up [--new-keys] [--force]` | renders, builds if `kayra.src` is set, starts the stack; stops on a change to `.infrapi-dev/` without `--force` | `<engine> compose up -d` |

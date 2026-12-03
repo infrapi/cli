@@ -131,8 +131,12 @@ infrapi-cli dev health
 # {"status":"ok"}  gateway
 ```
 
-`infrapi-cli dev doctor` prints `ok` or `MISSING` for each prerequisite, and how to
-install what is missing. `infrapi-cli dev up` pulls the images and starts the
+`infrapi-cli dev doctor` prints `ok` or `FAIL` for each prerequisite, and how to
+install what is missing. With rootless podman on Linux, it also checks the
+containers' network: started before a VPN, or across a network change, it
+may have no route out, and the gateway answers 502 for your API. Then stop
+every container (`infrapi-cli dev down`, `podman stop -a`) and run
+`infrapi-cli dev up` again. `infrapi-cli dev up` pulls the images and starts the
 containers: the first start takes a minute, for the pulls.
 
 | Service | On your machine | |

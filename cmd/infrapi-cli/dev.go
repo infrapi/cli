@@ -240,14 +240,14 @@ func runDevDoctor(ctx context.Context, _ *cli.Command, s *dev.Stack) error {
 		case !c.OK && c.Optional:
 			state = ui.Warn(fmt.Sprintf("%-8s", "optional"))
 		case !c.OK:
-			state = ui.Fail(fmt.Sprintf("%-8s", "MISSING"))
+			state = ui.Fail(fmt.Sprintf("%-8s", "FAIL"))
 			missing++
 		}
 		_, _ = fmt.Fprintf(out, "  %s %s %s\n", state, ui.Bold(fmt.Sprintf("%-8s", c.Name)), c.Detail)
 	}
 	_, _ = fmt.Fprintf(out, "\n  engine %s, the host seen from the containers as %s\n", ui.Name(s.Engine), ui.Name(s.HostAlias))
 	if missing > 0 {
-		return fmt.Errorf("doctor: %d prerequisite(s) missing", missing)
+		return fmt.Errorf("doctor: %d check(s) failed", missing)
 	}
 	return nil
 }

@@ -24,11 +24,15 @@ import (
 type recorder struct {
 	cmds    []Cmd
 	running bool
+	outputs map[string]string // a command line's output
 }
 
 func (r *recorder) exec(_ context.Context, c Cmd, _, _ io.Writer) (string, error) {
 	r.cmds = append(r.cmds, c)
 	line := strings.Join(c.Args, " ")
+	if out, ok := r.outputs[line]; ok {
+		return out, nil
+	}
 	switch {
 	case strings.HasSuffix(line, "ps -q"):
 		if r.running {
@@ -385,5 +389,54 @@ func TestBuild_proxy(t *testing.T) {
 	}
 	if proxy != "HTTPS_PROXY=http://jdoe:xxxxx@proxy.example.com:3128 NO_PROXY=localhost" {
 		t.Errorf("doctor: %q", proxy)
+	}
+}
+
+// doctor finds podman's rootless network without the host's default
+// route: started before a VPN, the gateway can't reach the API on the host.
+func TestDoctor_rootlessNetwork(t *testing.T) {
+	saved := rootless
+	t.Cleanup(func() { rootless = saved })
+	rootless = func() bool { return true }
+	const host = "ip -4 route show default"
+	const ns = "podman unshare --rootless-netns ip -4 route show default"
+	network := func(s *Stack) *Check {
+		for _, c := range s.Doctor(context.Background()) {
+			if c.Name == "network" {
+				return &c
+			}
+		}
+		return nil
+	}
+	for _, tc := range []struct {
+		name    string
+		engine  string
+		outputs map[string]string
+		ok      bool   // the check is there and passes
+		none    bool   // no check
+		detail  string // in its detail
+	}{
+		{name: "fine", outputs: map[string]string{host: "default via 10.0.0.1 dev wlan0\n", ns: "default via 10.0.0.1 dev wlan0 proto static\n"},
+			ok: true, detail: "rootless: default via 10.0.0.1 dev wlan0"},
+		{name: "stale", outputs: map[string]string{host: "default via 10.0.0.1 dev wlan0\n", ns: ""},
+			detail: "(default via 10.0.0.1 dev wlan0): the network changed since it started (a VPN?)"},
+		{name: "host without a default route", outputs: map[string]string{host: "", ns: ""}, none: true},
+		{name: "docker", engine: "docker", outputs: map[string]string{host: "default via 10.0.0.1 dev wlan0\n", ns: ""}, none: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, rec := testStack(t, "", StackOptions{Engine: tc.engine})
+			rec.outputs = tc.outputs
+			c := network(s)
+			switch {
+			case tc.none:
+				if c != nil {
+					t.Errorf("a check: %+v", c)
+				}
+			case c == nil:
+				t.Fatal("no network check")
+			case c.OK != tc.ok || c.Optional || !strings.Contains(c.Detail, tc.detail):
+				t.Errorf("%+v", c)
+			}
+		})
 	}
 }
