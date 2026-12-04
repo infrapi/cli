@@ -52,14 +52,29 @@ func (r resourceRef) Action() string {
 	return action
 }
 
-// errAmbiguous is a resource name several api groups serve.
+// errAmbiguous is a resource name that matches several resources: of
+// several api groups, or of one (dashboard, and dashboards whose singular
+// it is too, with no resource named dashboard).
 type errAmbiguous struct {
-	name      string
+	name      string // the resource name, dashboard
+	typed     string // as typed, before any action: dashboard.telemetry
 	fullNames []string
 }
 
 func (e *errAmbiguous) Error() string {
-	return fmt.Sprintf("%q is served by several api groups: give its full name, one of %s", e.name, strings.Join(e.fullNames, ", "))
+	return fmt.Sprintf("%s: give its full name, one of %s", e.what(), strings.Join(e.fullNames, ", "))
+}
+
+// what says what is ambiguous: several groups serving the name, or one
+// group serving several resources it matches.
+func (e *errAmbiguous) what() string {
+	group := func(full string) string { _, g, _ := strings.Cut(full, "."); return g }
+	for _, f := range e.fullNames[1:] {
+		if group(f) != group(e.fullNames[0]) {
+			return fmt.Sprintf("%q is served by several api groups", e.name)
+		}
+	}
+	return fmt.Sprintf("%q matches several resources of %s", e.name, group(e.fullNames[0]))
 }
 
 // resolveResource resolves typed against c's server's GET /apis.
@@ -108,6 +123,11 @@ func matchResource(groups []discoveryGroup, typed string) (resourceRef, error) {
 		}
 	}
 
+	// a resource named as typed wins over one whose singular it is:
+	// dashboard is dashboard, not dashboards, when a group serves both
+	exact := slices.ContainsFunc(candidates, func(g discoveryGroup) bool {
+		return slices.ContainsFunc(g.Resources, func(r discoveryResource) bool { return r.Name == name })
+	})
 	var found []resourceRef
 	var noAction error
 	for _, g := range candidates {
@@ -115,7 +135,7 @@ func matchResource(groups []discoveryGroup, typed string) (resourceRef, error) {
 			if strings.Contains(r.Name, "/") {
 				continue
 			}
-			if singular, _ := app.Names(r.Name, "", ""); name != r.Name && name != singular {
+			if singular, _ := app.Names(r.Name, "", ""); name != r.Name && (exact || name != singular) {
 				continue
 			}
 			if sub != "" && !slices.ContainsFunc(g.Resources, func(a discoveryResource) bool { return a.Name == r.Name+"/"+sub }) {
@@ -147,7 +167,7 @@ func matchResource(groups []discoveryGroup, typed string) (resourceRef, error) {
 			names = append(names, r.FullName())
 		}
 		slices.Sort(names)
-		return resourceRef{}, &errAmbiguous{name: name, fullNames: names}
+		return resourceRef{}, &errAmbiguous{name: name, typed: base, fullNames: names}
 	case group != "" && len(candidates) == 1 && len(candidates[0].Resources) == 0:
 		// a registered group not synced yet: no spec to check against
 		g := candidates[0]
@@ -202,15 +222,21 @@ func warnAmbiguous(err error) {
 		return
 	}
 	w := ui.Stderr()
-	_, _ = fmt.Fprintf(w, "infrapi-cli: %s %q is served by several api groups: run the command again with its full name:\n", ui.Warn("warning:"), amb.name)
+	_, _ = fmt.Fprintf(w, "infrapi-cli: %s %s: run the command again with its full name:\n", ui.Warn("warning:"), amb.what())
 	for _, full := range amb.fullNames {
-		args := slices.Clone(os.Args[1:])
-		for i, a := range args {
-			if a == amb.name || strings.HasPrefix(a, amb.name+"/") {
-				args[i] = full + strings.TrimPrefix(a, amb.name)
-				break
-			}
-		}
-		_, _ = fmt.Fprintf(w, "  %s\n", ui.Cmd("infrapi-cli "+strings.Join(args, " ")))
+		_, _ = fmt.Fprintf(w, "  %s\n", ui.Cmd("infrapi-cli "+strings.Join(rerunArgs(os.Args[1:], amb.typed, full), " ")))
 	}
+}
+
+// rerunArgs is args with the resource as typed (with its group or not,
+// and its action) replaced by full, its action kept.
+func rerunArgs(args []string, typed, full string) []string {
+	args = slices.Clone(args)
+	for i, a := range args {
+		if a == typed || strings.HasPrefix(a, typed+"/") {
+			args[i] = full + strings.TrimPrefix(a, typed)
+			break
+		}
+	}
+	return args
 }
