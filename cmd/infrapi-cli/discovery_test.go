@@ -43,6 +43,41 @@ func TestMatchResource(t *testing.T) {
 	if !errors.As(err, &amb) || strings.Join(amb.fullNames, " ") != "policies.compute.infrapi.io policies.legacy.infrapi.io" {
 		t.Errorf("ambiguous: %v", err)
 	}
+	// one group serving dashboard and dashboards, whose singular is dashboard too
+	telemetry := []discoveryGroup{{Api: "telemetry.infrapi.io", Resources: []discoveryResource{
+		{Name: "dashboard", Namespaced: true}, {Name: "dashboards", Namespaced: true}, {Name: "folders", Namespaced: true},
+	}}}
+	for typed, want := range map[string]string{
+		"dashboard":                      "dashboard",
+		"dashboard.telemetry.infrapi.io": "dashboard",
+		"dashboards":                     "dashboards",
+		"folder":                         "folders",
+	} {
+		if got, err := matchResource(telemetry, typed); err != nil || got.Resource != want {
+			t.Errorf("%s: %+v, %v; want %s", typed, got, err, want)
+		}
+	}
+	if !strings.Contains(err.Error(), "is served by several api groups") {
+		t.Errorf("several groups: %v", err)
+	}
+	same := &errAmbiguous{name: "policy", typed: "policy.legacy", fullNames: []string{"policies.legacy.infrapi.io", "policys.legacy.infrapi.io"}}
+	if !strings.Contains(same.Error(), `"policy" matches several resources of legacy.infrapi.io`) {
+		t.Errorf("one group: %v", same)
+	}
+	for _, c := range []struct{ typed, full, want string }{
+		{"policies", "policies.legacy.infrapi.io", "auth can-i create policies.legacy.infrapi.io -n core"},
+		{"policy.legacy", "policies.legacy.infrapi.io", "auth can-i create policies.legacy.infrapi.io -n core"},
+		{"vms", "vms.compute.infrapi.io", "auth can-i create vms.compute.infrapi.io/reboot -n core"},
+	} {
+		args := map[string][]string{
+			"policies":      {"auth", "can-i", "create", "policies", "-n", "core"},
+			"policy.legacy": {"auth", "can-i", "create", "policy.legacy", "-n", "core"},
+			"vms":           {"auth", "can-i", "create", "vms/reboot", "-n", "core"},
+		}[c.typed]
+		if got := strings.Join(rerunArgs(args, c.typed, c.full), " "); got != c.want {
+			t.Errorf("rerun %s: %q, want %q", c.typed, got, c.want)
+		}
+	}
 	for typed, msg := range map[string]string{
 		"nope":                    "no api group serves",
 		"nope.compute.infrapi.io": "serves no resource",
