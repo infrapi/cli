@@ -20,7 +20,7 @@ and its release. What it writes is the project's from then on: only the
 | `app init [name]` | creates the project in `./<name>`, its `dev.yaml` and its generated code | Go, then `go mod tidy` |
 | `app add <resource>` | adds a resource to the contract, generates, and writes its operations, 501 each | Go |
 | `app generate` | writes the Go code from the contracts: `api/zz_generated.go`, `internal/<name>/zz_generated.go` | Go |
-| `app run` | runs the API against the dev stack, with `.infrapi-dev/app.env` | `go run ./cmd/<name>` (`os/exec`) |
+| `app run [subcommand [args]]` | runs the API against the dev stack, with `.infrapi-dev/app.env`, or a command of its own | `go run ./cmd/<name> [args]` (`os/exec`) |
 | `app register` | routes the dev stack's gateway to the API, then registers it in Kayra | Go, APISIX's Admin API and Kayra's catalog |
 | `app keygen <file>` | writes an identity key for the API, and prints its public half | Go |
 
@@ -206,6 +206,16 @@ Ctrl-C.
 export DEV_CONFIG=dev.local.yaml
 infrapi-cli dev up --force
 infrapi-cli app run             # with dev.local.yaml's app.env
+```
+
+Its arguments are the program's, as they are: a command of its own, a
+worker say, run with the same settings, beside the API in another
+terminal. Everything from the first argument on is passed, flags
+included; `app run`'s own flag, `--config`, comes before.
+
+```bash
+infrapi-cli app run worker --once
+# + go run ./cmd/compute worker --once
 ```
 
 ## app register

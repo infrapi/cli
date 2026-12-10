@@ -16,9 +16,9 @@ const AppEnv = ".infrapi-dev/app.env"
 
 // Run runs the project in root against the dev stack, with its settings,
 // envFile (the stack's .infrapi-dev/app.env; root's when empty): go run
-// ./cmd/<name>, printed first with a + prefix. It returns when the API
-// stops.
-func Run(ctx context.Context, root, envFile string, out io.Writer) error {
+// ./cmd/<name>, args its own (a subcommand and its flags: none runs the
+// API), printed first with a + prefix. It returns when the command stops.
+func Run(ctx context.Context, root, envFile string, args []string, out io.Writer) error {
 	if envFile == "" {
 		envFile = filepath.Join(root, AppEnv)
 	}
@@ -30,9 +30,9 @@ func Run(ctx context.Context, root, envFile string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	args := []string{"go", "run", "./cmd/" + info.Name}
-	_, _ = fmt.Fprintln(out, "+ "+strings.Join(args, " "))
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...) //#nosec G204 -- go, the project's own command
+	argv := append([]string{"go", "run", "./cmd/" + info.Name}, args...)
+	_, _ = fmt.Fprintln(out, "+ "+strings.Join(argv, " "))
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //#nosec G204 -- go, the project's own command and the caller's arguments
 	cmd.Dir = root
 	// the library reads the file; the environment, for what reads it directly
 	cmd.Env = append(append(os.Environ(), env...), "INFRAPI_CONFIG_DOTENV_FILE="+envFile)

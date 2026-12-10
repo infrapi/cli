@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -180,5 +181,35 @@ func TestProjectStack(t *testing.T) {
 	}
 	if _, err := stackOf(filepath.Join(root, "missing.yaml")); err == nil {
 		t.Fatal("DEV_CONFIG naming no file: no error")
+	}
+}
+
+// app run's arguments are the program's, flags included, from the first
+// one on: its own flags before them.
+func TestAppRunArgs(t *testing.T) {
+	var run *cli.Command
+	for _, c := range appCommand().Commands {
+		if c.Name == "run" {
+			run = c
+		}
+	}
+	argsOf := func(args ...string) ([]string, string) {
+		var got []string
+		var config string
+		run.Action = func(_ context.Context, cmd *cli.Command) error {
+			got, config = cmd.Args().Slice(), cmd.String("config")
+			return nil
+		}
+		if err := run.Run(context.Background(), append([]string{"run"}, args...)); err != nil {
+			t.Fatalf("app run %v: %v", args, err)
+		}
+		return got, config
+	}
+	if got, _ := argsOf(); len(got) != 0 {
+		t.Errorf("no arguments: %q", got)
+	}
+	got, config := argsOf("--config", "dev.local.yaml", "agent", "--once", "-v", "x")
+	if !slices.Equal(got, []string{"agent", "--once", "-v", "x"}) || config != "dev.local.yaml" {
+		t.Errorf("app run --config dev.local.yaml agent --once -v x: %q, config %q", got, config)
 	}
 }

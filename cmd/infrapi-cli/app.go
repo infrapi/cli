@@ -89,10 +89,16 @@ func appCommand() *cli.Command {
 				Action: runAppProvider,
 			},
 			{
-				Name:   "run",
-				Usage:  "run the API against the dev stack, with .infrapi-dev/app.env: go run ./cmd/<name>",
-				Flags:  []cli.Flag{devConfigFlag()},
-				Action: runAppRun,
+				Name:      "run",
+				Usage:     "run the API against the dev stack, with .infrapi-dev/app.env: go run ./cmd/<name>; or a command of its own, its arguments after: app run <subcommand> [args]",
+				ArgsUsage: "[subcommand [args...]]",
+				Description: "Without arguments it runs the API. Arguments are the program's, as they are, from the first one on: " +
+					"infrapi-cli app run agent --once runs go run ./cmd/<name> agent --once, with the same settings. " +
+					"app run's own flags (--config) come before them.",
+				Flags: []cli.Flag{devConfigFlag()},
+				// the program's arguments, flags included, from the first one
+				StopOnNthArg: new(1),
+				Action:       runAppRun,
 			},
 			{
 				Name:  "register",
@@ -233,7 +239,7 @@ func runAppRun(ctx context.Context, cmd *cli.Command) error {
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return app.Run(ctx, root, envFile, os.Stdout)
+	return app.Run(ctx, root, envFile, cmd.Args().Slice(), os.Stdout)
 }
 
 // goRun runs go for app generate's provider: os/exec, printed.
