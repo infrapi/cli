@@ -95,7 +95,7 @@ a namespace role. Its reads, `listVMs` and `getVM`, stay a namespace
 role's: `infrapi-cli app add subnet --grant cluster`, subnets the
 platform's providers create and the namespaces use. See [Rights only a
 cluster binding
-grants](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants).
+grants](https://infrapi.io/products/kayra/docs/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants).
 A cluster-scoped resource takes no `--grant`: the cluster grants it
 anyway.
 
@@ -237,7 +237,7 @@ the API in Kayra, as the current context (`--context` for another):
 Registered again, the API gets a new `sync_id`: Kayra reads its spec again,
 and resyncs the namespaces subscribed to it.
 
-`identity` is the API's [own identity](https://infrapi.github.io/kayra/architecture/auth/api-identity/),
+`identity` is the API's [own identity](https://infrapi.io/products/kayra/docs/architecture/auth/api-identity/),
 `system:api:<group>`:
 
 - **By default, `jwks_from: spec`:** Kayra reads the keys the API serves at

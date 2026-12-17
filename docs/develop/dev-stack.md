@@ -9,7 +9,7 @@ weight: 30
 How the stack you created in [Getting started](getting-started.md) works,
 and how to change it. Read [Develop an API](develop-an-api.md) first: this
 page explains what you used there. The commands use
-[infrapi-cli](https://infrapi.github.io/cli/getting-started/#1-install) and
+[infrapi-cli](https://infrapi.io/products/cli/docs/getting-started/#1-install) and
 run from the stack's directory, or any directory below it.
 
 ## The big picture
@@ -108,8 +108,8 @@ and from templates infrapi-cli carries:
 | File | |
 |---|---|
 | `compose.yaml` | the containers; `compose.docker.yaml` adds the host's address with docker |
-| `kayra.yaml`, `users.yaml` | Kayra's configuration and its users, read by both Kayra containers; its [audit](https://infrapi.github.io/kayra/architecture/audit/) goes to its log, `infrapi-cli dev logs kayra` |
-| `keys/*.pem` | the keys Kayra signs tokens with, and `app-identity.pem`, your API's [identity key](https://infrapi.github.io/kayra/architecture/auth/api-identity/): created once, then kept |
+| `kayra.yaml`, `users.yaml` | Kayra's configuration and its users, read by both Kayra containers; its [audit](https://infrapi.io/products/kayra/docs/architecture/audit/) goes to its log, `infrapi-cli dev logs kayra` |
+| `keys/*.pem` | the keys Kayra signs tokens with, and `app-identity.pem`, your API's [identity key](https://infrapi.io/products/kayra/docs/architecture/auth/api-identity/): created once, then kept |
 | `apisix/config.yaml` | APISIX's configuration |
 | `apisix/routes.sh`, `routes/*.json` | the script `gateway-init` runs, and the gateway's own routes it loads |
 | `env` | the domain, image and ports, for compose |

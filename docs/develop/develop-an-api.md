@@ -36,7 +36,7 @@ installed, the project created, its stack started, the contexts saved. In
 short:
 
 > [!TIP]
-> The commands below use `infrapi-cli`: [install it](https://infrapi.github.io/cli/getting-started/#1-install).
+> The commands below use `infrapi-cli`: [install it](https://infrapi.io/products/cli/docs/getting-started/#1-install).
 
 ```bash
 infrapi-cli app init compute --no-prompt --module github.com/acme/compute
@@ -189,7 +189,7 @@ cluster}` reserves it to a cluster binding of the platform's, never a
 namespace role: a namespace's admins can't create, say, subnets, which
 `compute`'s providers make for them. Kayra reads it with the spec (see
 [Rights only a cluster binding
-grants](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants)):
+grants](https://infrapi.io/products/kayra/docs/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants)):
 
 ```yaml
     post:
@@ -247,7 +247,7 @@ The registration also gives the API an identity of its own,
 `/apis/compute.infrapi.io/v1/-/jwks.json`, which the API serves from
 `INFRAPI_IDENTITY_KEY_PATH`, the dev stack's `keys/app-identity.pem`. With
 it, your code gets tokens as the API, to call Kayra or another API: see
-[API identity](https://infrapi.github.io/kayra/architecture/auth/api-identity/).
+[API identity](https://infrapi.io/products/kayra/docs/architecture/auth/api-identity/).
 
 `infrapi-cli app register` is two calls, which you make yourself where there
 is no dev stack, its route set by whoever runs the gateway:
@@ -290,7 +290,7 @@ resource "kayra_api_registration" "compute" {
 As `dev-admin`: a namespace, `acme`, and the cluster RBAC that lets
 its admins manage its subscriptions and its own RBAC. A namespace is not a
 tenant: a team or a customer owns one or several, `acme-prod` and
-`acme-dev` say (see [Multi-tenancy](https://infrapi.github.io/kayra/architecture/multi-tenancy/)).
+`acme-dev` say (see [Multi-tenancy](https://infrapi.io/products/kayra/docs/architecture/multi-tenancy/)).
 
 **infrapi-cli**
 
@@ -491,7 +491,7 @@ resource "kayra_role_binding" "devs_vms_admin" {
 
 A role names only resources the API's spec declares: Kayra answers 404 for
 any other. Its second rule lets the namespace's users read its
-[events](https://infrapi.github.io/kayra/architecture/events/).
+[events](https://infrapi.io/products/kayra/docs/architecture/events/).
 
 ## 8. Call it
 
@@ -544,19 +544,19 @@ curl -s $GW/apis/events.infrapi.io/v1/namespaces/acme/events -H "Authorization: 
 
 The reason comes from the operation, `createVM`: `VMCreated` once it is
 written. A worker records its own with the API's recorder: see
-[Kut's events package](https://infrapi.github.io/kut/packages/events/).
+[Kut's events package](https://infrapi.io/products/kut/docs/packages/events/).
 
 ## 9. Write it
 
 An operation is a method of `Service`, in `internal/compute/vms.go`: it
 gets the request's parameters and body, already checked, and returns its
 result or an error. An infrapi/kut error
-([pkg/errors](https://infrapi.github.io/kut/packages/errors/)) is answered
+([pkg/errors](https://infrapi.io/products/kut/docs/packages/errors/)) is answered
 with its status as a problem document; any other error is a `500`.
 
 Here, the VMs kept in memory: they go with the process, enough to try the
 API. A real one calls what makes VMs, a cloud's SDK say: see
-[Build an EC2 instance API](https://infrapi.github.io/learn/build-an-ec2-api-with-kut/).
+[Build an EC2 instance API](https://infrapi.io/learn/build-an-ec2-api-with-kut/).
 
 `internal/compute/compute.go`, the store as the service's field:
 
@@ -662,7 +662,7 @@ which the platform's providers create and the namespaces' users only list
 and use. The API reserves their writes in its contract, and Kayra grants
 them through a cluster rolebinding only, never a namespace role, whatever
 the namespace's admins write (see [Rights only a cluster binding
-grants](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants)).
+grants](https://infrapi.io/products/kayra/docs/architecture/auth/rbac-and-auth/#rights-only-a-cluster-binding-grants)).
 
 ```bash
 infrapi-cli app add subnet --grant cluster
@@ -804,7 +804,7 @@ curl -s -X POST $SUBNETS -H "Authorization: Bearer $JDOE" -H "Content-Type: appl
 
 `GET /apis` lists what the API reserves, each resource's `cluster_grant`
 (`"cluster_grant": ["create", "delete", "update"]`). [Build an EC2 instance
-API](https://infrapi.github.io/learn/build-an-ec2-api-with-kut/) writes
+API](https://infrapi.io/learn/build-an-ec2-api-with-kut/) writes
 the subnets on EC2, and lets instances launch in them.
 
 ## 12. Ship it

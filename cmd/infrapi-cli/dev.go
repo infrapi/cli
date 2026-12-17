@@ -284,7 +284,7 @@ func runDevContexts(ctx context.Context, _ *cli.Command, s *dev.Stack) error {
 	_, _ = fmt.Fprintf(out, "contexts: %s %s, on %s; %s is the current one\n", strings.Join(styled, ", "), ui.OK("saved"),
 		ui.URL(fmt.Sprintf("http://localhost:%d", s.Config.Ports.Gateway)), ui.Name("dev-admin"))
 	_, _ = fmt.Fprintf(out, "  %s %s, then develop an API: %s\n", ui.Bold("next:"), ui.Cmd("infrapi-cli app add <resource>"),
-		ui.URL("https://infrapi.github.io/products/cli/docs/develop/develop-an-api/"))
+		ui.URL("https://infrapi.io/products/cli/docs/develop/develop-an-api/"))
 	return nil
 }
 

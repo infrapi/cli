@@ -35,7 +35,7 @@ infrapi-cli --version
 ```
 
 Or with Go, or as a container image: see [installing
-infrapi-cli](https://infrapi.github.io/cli/getting-started/#1-install).
+infrapi-cli](https://infrapi.io/products/cli/docs/getting-started/#1-install).
 ## 2. Check the prerequisites
 
 | What | Why | Check with |

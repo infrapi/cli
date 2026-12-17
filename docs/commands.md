@@ -79,7 +79,7 @@ configures: every command here only ever talks to that server's own API.
 ### login
 
 Logs in at a Kayra server you only know the URL of, through the browser:
-the server's [authorization server](https://infrapi.github.io/kayra/architecture/auth/oauth2-server/)
+the server's [authorization server](https://infrapi.io/products/kayra/docs/architecture/auth/oauth2-server/)
 sends you to its login provider (Okta, say), and the context keeps the
 server's own tokens. The access token lasts 15 minutes; every command
 renews it before it expires, with the refresh token, without the browser,
@@ -105,7 +105,7 @@ actually need it (renewed first, when it is about to expire).
 Nothing about the server but its URL is saved: what the commands need of
 it, they discover — its authorization server from
 `/.well-known/oauth-authorization-server`, its check endpoint and own
-groups from [`/.well-known/kayra.json`](https://infrapi.github.io/kayra/packages/discovery/),
+groups from [`/.well-known/kayra.json`](https://infrapi.io/products/kayra/docs/packages/discovery/),
 every API group's full name and short name from `GET /apis`.
 
 | Flag | Default | Meaning |
@@ -142,10 +142,10 @@ yourself.
 #### As a service account (CI)
 
 A CI job logs in as one of Kayra's
-[service accounts](https://infrapi.github.io/kayra/architecture/auth/service-accounts/)
+[service accounts](https://infrapi.io/products/kayra/docs/architecture/auth/service-accounts/)
 with its platform's own identity token, with no stored secret. The service
 account must have a federated credential matching the job (see
-[Federation](https://infrapi.github.io/kayra/architecture/auth/federation/)).
+[Federation](https://infrapi.io/products/kayra/docs/architecture/auth/federation/)).
 
 ```bash
 # GitLab CI: the job's id_tokens entry, aud Kayra's URL
@@ -269,8 +269,8 @@ than managing it. Like every command, they take
 #### can-i
 
 Mirrors `kubectl auth can-i`: asks the server's own
-[check endpoint](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#who-decides),
-the one its [`/.well-known/kayra.json`](https://infrapi.github.io/kayra/packages/discovery/) names,
+[check endpoint](https://infrapi.io/products/kayra/docs/architecture/auth/rbac-and-auth/#who-decides),
+the one its [`/.well-known/kayra.json`](https://infrapi.io/products/kayra/docs/packages/discovery/) names,
 whether the current context's already-authenticated identity is
 granted `<verb>` on `<resource>`, named as
 [the verbs name it](#naming-a-resource) — the decision is always
@@ -336,7 +336,7 @@ Like `oc api-resources`: every api group the server knows and the resources
 each one serves, from the server's `GET /apis` discovery. That covers
 Kayra's own groups and every registered app, whose resources come from the
 OpenAPI spec the reconciler fetched for it (see
-[API registrations](https://infrapi.github.io/kayra/architecture/api-registrations/#openapi-spec)).
+[API registrations](https://infrapi.io/products/kayra/docs/architecture/api-registrations/#openapi-spec)).
 
 ```bash
 infrapi-cli apis
@@ -364,7 +364,7 @@ listed with `-`.
 kubectl-style top-level verbs — a thin, generic REST client against
 *any* app's own API, following the exact route convention Kayra's
 own resources use (see
-[RBAC & auth](https://infrapi.github.io/kayra/architecture/auth/rbac-and-auth/#who-decides)):
+[RBAC & auth](https://infrapi.io/products/kayra/docs/architecture/auth/rbac-and-auth/#who-decides)):
 
 ```
 {server}/apis/<group>/<version>/namespaces/<namespace>/<resource>[/<name>[/<action>]]   # a namespaced resource
@@ -404,7 +404,7 @@ written in a full name: `secrets.vault.infrapi.io`, in `-n` when given.
 
 Every request is authenticated with the current context's own bearer token. Kayra
 itself never implements any of these APIs (see
-[API registrations](https://infrapi.github.io/kayra/architecture/api-registrations/)) — this is just
+[API registrations](https://infrapi.io/products/kayra/docs/architecture/api-registrations/)) — this is just
 the one HTTP convention every app following it shares, so one verb set
 works against all of them, Kayra's own resources included — both
 namespace-scoped (`subscription`'s subscriptions, `authorization`'s
@@ -654,7 +654,7 @@ The response body is printed pretty-printed as-is — this never
 interprets or re-shapes it, since it has no idea what shape any given
 api's own resource actually is. A non-2xx response still prints
 the body (typically the same RFC 9457 problem-detail shape
-[`httpapi.Fail`](https://infrapi.github.io/kayra/packages/httpapi/) uses) and exits `1`.
+[`httpapi.Fail`](https://infrapi.io/products/kayra/docs/packages/httpapi/) uses) and exits `1`.
 
 | Flag | Default | Meaning |
 |------|---------|---------|
