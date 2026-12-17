@@ -148,7 +148,7 @@ func LoginToServer(ctx context.Context, server string, stderr io.Writer) (*Resul
 		return nil, err
 	}
 	codeCh, errCh := make(chan string, 1), make(chan error, 1)
-	srv := &http.Server{Handler: l.callback(codeCh, errCh), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: l.callback(codeCh, errCh, stderr), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	defer func() { _ = srv.Close() }()
 
@@ -168,15 +168,16 @@ func LoginToServer(ctx context.Context, server string, stderr io.Writer) (*Resul
 
 // callback answers Kayra's redirect: its state this login's, its issuer
 // the server's (RFC 9207), then its code; an error, or a mismatch, ends
-// the login.
-func (l login) callback(codeCh chan<- string, errCh chan<- error) http.Handler {
+// the login. The browser gets a page either way; one that cannot be
+// written is told on stderr, and the login goes on.
+func (l login) callback(codeCh chan<- string, errCh chan<- error, stderr io.Writer) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc(callbackPath, func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		fail := func(msg string) {
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, "Login failed: %s\nCheck the terminal, and run infrapi-cli auth login again.\n", msg) //#nosec G705 -- text/plain, never rendered as HTML
+			if err := writePage(w, http.StatusBadRequest, page{Server: l.server, Message: msg}); err != nil {
+				msg += " (and the page could not be written: " + err.Error() + ")"
+			}
 			errCh <- fmt.Errorf("oauth2login: %s", msg)
 		}
 		switch {
@@ -190,8 +191,9 @@ func (l login) callback(codeCh chan<- string, errCh chan<- error) http.Handler {
 		case q.Get("code") == "":
 			fail("the callback carries no code")
 		default:
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = fmt.Fprint(w, "<html><body><p>Logged in: you can close this tab.</p></body></html>")
+			if err := writePage(w, http.StatusOK, page{OK: true, Server: l.server}); err != nil {
+				_, _ = fmt.Fprintf(ui.Writer(stderr), "oauth2login: %s: %v\n", ui.Warn("the browser's page could not be written"), err)
+			}
 			codeCh <- q.Get("code")
 		}
 	})
