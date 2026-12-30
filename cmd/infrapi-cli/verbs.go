@@ -85,12 +85,16 @@ var verbs = map[string]struct {
 
 func init() {
 	// <verb> <resource> --help: the operation's fields, from the contract
-	// (verbHelp); every other help as urfave/cli shows it
+	// (verbHelp); every other help as urfave/cli shows it. urfave/cli calls
+	// it with the verb's parent and name, the <resource> left in the verb's
+	// arguments; for a usage error too, --help not given then, and for
+	// `help <verb>`, the verb not run: no arguments
 	show := cli.ShowCommandHelp
 	cli.ShowCommandHelp = func(ctx context.Context, cmd *cli.Command, name string) error {
-		v, ok := verbs[cmd.Name]
-		if ok && cmd.Root() != cmd && cmd.Root().Command(cmd.Name) == cmd && cmd.Command(name) == nil {
-			return verbHelp(ctx, cmd, cmd.Name, v.method, v.spec)
+		if v, ok := verbs[name]; ok && cmd.Root() == cmd {
+			if verb := cmd.Command(name); verb != nil && verb.Args() != nil && verb.Bool("help") {
+				return verbHelp(ctx, verb, name, v.method, v.spec)
+			}
 		}
 		return show(ctx, cmd, name)
 	}

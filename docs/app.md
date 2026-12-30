@@ -63,7 +63,7 @@ compute/
 ```
 
 Then `go mod tidy`, when Go is installed, with the project's `GOPRIVATE`.
-The project starts on Kut `v0.1.0` and Go 1.27.4.
+The project starts on Kut `v0.4.3` and Go 1.27.4.
 
 ## app add
 

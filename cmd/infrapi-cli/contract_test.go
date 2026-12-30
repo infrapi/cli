@@ -177,6 +177,24 @@ func TestVerbsHelpFromContract(t *testing.T) {
 	if h := out(); !strings.Contains(h, "--set") {
 		t.Errorf("create --help:\n%s", h)
 	}
+	// help <verb>, and --help before it: the verb never ran
+	for _, args := range [][]string{{"help", "create"}, {"help", "create", "vms"}, {"--help", "create"}} {
+		out = quiet(t)
+		if err := run(args...); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if h := out(); !strings.Contains(h, "--set") {
+			t.Errorf("%v:\n%s", args, h)
+		}
+	}
+	// a usage error shows the verb's own help, not the contract's
+	out = quiet(t)
+	if err := run("create", "vms", "--nope"); err == nil {
+		t.Error("create vms --nope: no error")
+	}
+	if h := out(); !strings.Contains(h, "--set") || strings.Contains(h, "createVM") {
+		t.Errorf("create vms --nope:\n%s", h)
+	}
 }
 
 // A YAML body is sent as JSON with --raw too.
